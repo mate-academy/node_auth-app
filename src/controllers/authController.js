@@ -1,9 +1,15 @@
 'use strict';
 
-const { sendActivationEmail } = require('../services/emailService');
+const {
+  sendActivationEmail,
+  sendPasswordResetEmail,
+} = require('../services/emailService');
 const bcrypt = require('bcrypt');
 const nodeCrypto = require('crypto');
 const { User } = require('../models/User');
+
+// Общие правила пароля
+const passwordRegex = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9]).{8,}$/;
 
 // REGISTER
 async function register(req, res) {
@@ -16,9 +22,6 @@ async function register(req, res) {
         message: 'All fields are required',
       });
     }
-
-    const passwordRegex =
-      /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9]).{8,}$/;
 
     if (!passwordRegex.test(password)) {
       return res.status(400).json({
@@ -110,7 +113,25 @@ async function activate(req, res) {
 
     await user.save();
 
-    return res.redirect('/profile');
+    req.session.regenerate((error) => {
+      if (error) {
+        return res.status(500).json({
+          message: 'Unable to create session',
+        });
+      }
+
+      req.session.userId = user.id;
+
+      req.session.save((saveError) => {
+        if (saveError) {
+          return res.status(500).json({
+            message: 'Unable to save session',
+          });
+        }
+
+        return res.redirect('/profile');
+      });
+    });
   } catch (error) {
     // eslint-disable-next-line no-console
     console.error(error);
@@ -118,6 +139,116 @@ async function activate(req, res) {
     return res.status(500).json({
       message: 'Internal server error',
     });
+  }
+}
+
+// REQUEST PASSWORD RESET
+async function requestPasswordReset(req, res) {
+  try {
+    const email = req.body.email?.trim().toLowerCase();
+
+    if (!email) {
+      return res.status(400).json({
+        message: 'Email is required',
+      });
+    }
+
+    const user = await User.findOne({
+      where: { email },
+    });
+
+    // Не сообщаем, существует ли пользователь с таким email
+    if (user) {
+      const resetToken = nodeCrypto.randomBytes(32).toString('hex');
+
+      const hashedToken = nodeCrypto
+        .createHash('sha256')
+        .update(resetToken)
+        .digest('hex');
+
+      user.resetPasswordToken = hashedToken;
+      user.resetPasswordTokenExpires = new Date(Date.now() + 60 * 60 * 1000);
+
+      await user.save();
+
+      await sendPasswordResetEmail(email, resetToken);
+    }
+
+    return res.send(`
+      <h1>Password reset</h1>
+      <p>If an account with this email exists, a password reset link has been sent.</p>
+      <p><a href="/login">Back to Login</a></p>
+    `);
+  } catch (error) {
+    // eslint-disable-next-line no-console
+    console.error(error);
+
+    return res.status(500).send('Unable to process password reset request');
+  }
+}
+
+// RESET PASSWORD
+async function resetPassword(req, res) {
+  try {
+    const { token } = req.params;
+    const { password, confirmation } = req.body;
+
+    if (!password || !confirmation) {
+      return res.status(400).send('Password and confirmation are required');
+    }
+
+    if (password !== confirmation) {
+      return res.status(400).send('Passwords do not match');
+    }
+
+    if (!passwordRegex.test(password)) {
+      return res
+        .status(400)
+        .send(
+          'Password must contain at least 8 characters, ' +
+            'one uppercase letter, one lowercase letter, ' +
+            'one number and one special character',
+        );
+    }
+
+    const hashedToken = nodeCrypto
+      .createHash('sha256')
+      .update(token)
+      .digest('hex');
+
+    const user = await User.findOne({
+      where: {
+        resetPasswordToken: hashedToken,
+      },
+    });
+
+    if (!user) {
+      return res.status(400).send('Invalid or expired password reset link');
+    }
+
+    if (
+      !user.resetPasswordTokenExpires ||
+      user.resetPasswordTokenExpires < new Date()
+    ) {
+      return res.status(400).send('Invalid or expired password reset link');
+    }
+
+    user.password = await bcrypt.hash(password, 10);
+    user.resetPasswordToken = null;
+    user.resetPasswordTokenExpires = null;
+
+    await user.save();
+
+    return res.send(`
+      <h1>Password changed successfully!</h1>
+      <p>Your password has been updated.</p>
+      <p><a href="/login">Login</a></p>
+    `);
+  } catch (error) {
+    // eslint-disable-next-line no-console
+    console.error(error);
+
+    return res.status(500).send('Unable to reset password');
   }
 }
 
@@ -204,6 +335,8 @@ function logout(req, res) {
 module.exports = {
   register,
   activate,
+  requestPasswordReset,
+  resetPassword,
   login,
   logout,
 };

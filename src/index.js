@@ -11,14 +11,17 @@ const PORT = process.env.PORT || 3000;
 async function start() {
   try {
     await sequelize.authenticate();
+
     // eslint-disable-next-line no-console
     console.log('Database connection established successfully!');
 
-    await sequelize.sync();
+    await sequelize.sync({ alter: true });
+
     // eslint-disable-next-line no-console
     console.log('Database tables synchronized successfully!');
 
     await sessionStore.sync();
+
     // eslint-disable-next-line no-console
     console.log('Session store synchronized successfully!');
 
