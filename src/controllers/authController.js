@@ -11,14 +11,12 @@ async function register(req, res) {
     const { name, password } = req.body;
     const email = req.body.email?.trim().toLowerCase();
 
-    // 1. Check required fields
     if (!name || !email || !password) {
       return res.status(400).json({
         message: 'All fields are required',
       });
     }
 
-    // 2. Check password rules
     const passwordRegex =
       /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9]).{8,}$/;
 
@@ -31,7 +29,6 @@ async function register(req, res) {
       });
     }
 
-    // 3. Check existing user
     const existingUser = await User.findOne({
       where: { email },
     });
@@ -42,10 +39,8 @@ async function register(req, res) {
       });
     }
 
-    // 4. Hash password
     const hashedPassword = await bcrypt.hash(password, 10);
 
-    // 5. Generate activation token
     const activationToken = nodeCrypto.randomBytes(32).toString('hex');
 
     const hashedToken = nodeCrypto
@@ -53,7 +48,6 @@ async function register(req, res) {
       .update(activationToken)
       .digest('hex');
 
-    // 6. Create user
     const user = await User.create({
       name,
       email,
@@ -63,7 +57,6 @@ async function register(req, res) {
       activationTokenExpires: new Date(Date.now() + 24 * 60 * 60 * 1000),
     });
 
-    // 7. Send activation email
     await sendActivationEmail(email, activationToken);
 
     return res.status(201).json({
@@ -85,13 +78,11 @@ async function activate(req, res) {
   try {
     const { token } = req.params;
 
-    // 1. Hash received token
     const hashedToken = nodeCrypto
       .createHash('sha256')
       .update(token)
       .digest('hex');
 
-    // 2. Find user by activation token
     const user = await User.findOne({
       where: {
         activationToken: hashedToken,
@@ -104,7 +95,6 @@ async function activate(req, res) {
       });
     }
 
-    // 3. Check token expiration
     if (
       !user.activationTokenExpires ||
       user.activationTokenExpires < new Date()
@@ -114,16 +104,13 @@ async function activate(req, res) {
       });
     }
 
-    // 4. Activate account
     user.isActive = true;
     user.activationToken = null;
     user.activationTokenExpires = null;
 
     await user.save();
 
-    return res.status(200).json({
-      message: 'Account activated successfully!',
-    });
+    return res.redirect('/profile');
   } catch (error) {
     // eslint-disable-next-line no-console
     console.error(error);
@@ -140,14 +127,12 @@ async function login(req, res) {
     const { password } = req.body;
     const email = req.body.email?.trim().toLowerCase();
 
-    // 1. Check required fields
     if (!email || !password) {
       return res.status(400).json({
         message: 'Email and password are required',
       });
     }
 
-    // 2. Find user
     const user = await User.findOne({
       where: { email },
     });
@@ -158,7 +143,6 @@ async function login(req, res) {
       });
     }
 
-    // 3. Check password
     const isPasswordValid = await bcrypt.compare(password, user.password);
 
     if (!isPasswordValid) {
@@ -167,14 +151,12 @@ async function login(req, res) {
       });
     }
 
-    // 4. Check account activation
     if (!user.isActive) {
       return res.status(403).json({
         message: 'Please activate your email before logging in',
       });
     }
 
-    // 5. Regenerate session after successful authentication
     req.session.regenerate((error) => {
       if (error) {
         return res.status(500).json({
@@ -184,7 +166,6 @@ async function login(req, res) {
 
       req.session.userId = user.id;
 
-      // 6. Save session
       req.session.save((saveError) => {
         if (saveError) {
           return res.status(500).json({
@@ -192,14 +173,7 @@ async function login(req, res) {
           });
         }
 
-        return res.status(200).json({
-          message: 'Login successful',
-          user: {
-            id: user.id,
-            name: user.name,
-            email: user.email,
-          },
-        });
+        return res.redirect('/profile');
       });
     });
   } catch (error) {
@@ -223,9 +197,7 @@ function logout(req, res) {
 
     res.clearCookie('connect.sid');
 
-    return res.status(200).json({
-      message: 'Logout successful',
-    });
+    return res.redirect('/login');
   });
 }
 
