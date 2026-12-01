@@ -8,6 +8,7 @@ import { ProfilePage } from './modules/ProfilePage';
 import { NotFoundPage } from './modules/NotFoundPage';
 import { LoginPage } from './modules/LoginPage';
 import { RegistrationPage } from './modules/RegistrationPage';
+import './styles/global.scss';
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
