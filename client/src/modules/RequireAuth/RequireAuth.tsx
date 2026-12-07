@@ -1,7 +1,7 @@
 import { Navigate, Outlet } from 'react-router';
 
 export const RequireAuth = () => {
-  const isAuthorized = false;
+  const isAuthorized = true;
 
   if (!isAuthorized) {
     return <Navigate to={'/login'} replace />;

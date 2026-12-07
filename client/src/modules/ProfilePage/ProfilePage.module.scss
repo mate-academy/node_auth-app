@@ -1,0 +1,82 @@
+@use '../../styles/mixins' as *;
+@use '../../styles/variables' as *;
+
+.profilePage {
+  height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.container {
+  max-width: 736px;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 26px;
+}
+
+.header {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.headerText {
+  @include text-header-secondary;
+}
+
+.headerDescr {
+  @include text-secondary;
+}
+
+.settings {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.personalInfo {
+  background-color: $color-element;
+  border: 1px solid $color-border-element;
+  border-radius: $border-radius-element;
+}
+
+.securitySettings {
+  background-color: $color-element;
+  border: 1px solid $color-border-element;
+  border-radius: $border-radius-element;
+}
+
+.personalInfo {
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.sectionHeader {
+  @include text-header-section;
+}
+
+.labelText {
+  @include text-label;
+}
+
+.input {
+  padding: 12px;
+  border: 1px solid $color-border-input;
+  border-radius: $border-radius-element;
+  background-color: $color-element;
+
+  &::placeholder {
+    @include text-placeholder;
+  }
+}
+
+.inputContainer {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}

@@ -8,6 +8,14 @@
   line-height: 30px;
 }
 
+@mixin text-header-secondary {
+  color: $color-text-header;
+  font-family: Inter;
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 24px;
+}
+
 @mixin text-secondary {
   color: $color-text-secondary;
   font-family: Inter;
@@ -34,10 +42,11 @@
 
 @mixin text-descr {
   color: $color-text-secondary;
+  text-align: center;
   font-family: Inter;
-  font-size: 16px;
+  font-size: 14px;
   font-weight: 400;
-  line-height: 16px;
+  line-height: 14px;
 }
 
 @mixin text-accent {
@@ -53,5 +62,13 @@
   font-family: Inter;
   font-size: 16px;
   font-weight: 400;
+  line-height: normal;
+}
+
+@mixin text-header-section {
+  color: $color-text-header-secondary;
+  font-family: Inter;
+  font-size: 18px;
+  font-weight: 600;
   line-height: normal;
 }
