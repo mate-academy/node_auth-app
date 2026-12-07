@@ -49,6 +49,7 @@
   padding: 16px;
   border: 1px solid $color-border-input;
   border-radius: $border-radius-element;
+  background-color: $color-element;
 
   &::placeholder {
     @include text-placeholder;
