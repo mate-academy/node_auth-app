@@ -1,4 +1,4 @@
-import { mailer } from './mailer.js';
+import { mailer } from '../utils/mailer.js';
 
 export const emailService = {
   sendActivationEmail: (email, activationToken) => {

@@ -1,6 +1,52 @@
+import React, { useState } from 'react';
 import styles from './RegistrationPage.module.scss';
+import { registerUser } from '../../api/api';
+import type { ApiError } from '../../types/ApiError';
+import { Link, useNavigate } from 'react-router';
 
 export const RegistrationPage = () => {
+  const [name, setName] = useState('');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [error, setError] = useState<null | ApiError>(null);
+  const navigate = useNavigate();
+
+  const handleNameChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+    setName(event.target.value);
+  };
+
+  const handleEmailChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+    setEmail(event.target.value);
+  };
+
+  const handlePasswordChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+    setPassword(event.target.value);
+  };
+
+  const handleFormSubmit = async (
+    event: React.SubmitEvent<HTMLFormElement>,
+  ) => {
+    event.preventDefault();
+
+    setError(null);
+
+    const newUser = {
+      name,
+      email,
+      password,
+    };
+
+    const response = await registerUser(newUser);
+
+    if (response.error) {
+      setError(response.error);
+
+      return;
+    }
+
+    navigate('/check-email');
+  };
+
   return (
     <div className={styles.registrationPage}>
       <div className={styles.container}>
@@ -8,7 +54,7 @@ export const RegistrationPage = () => {
           <h1 className={styles.headerText}>Create your account</h1>
         </div>
 
-        <form className={styles.form}>
+        <form className={styles.form} onSubmit={handleFormSubmit}>
           <div className={styles.inputs}>
             <div className={styles.inputContainer}>
               <label htmlFor="name" className={styles.labelText}>
@@ -19,6 +65,9 @@ export const RegistrationPage = () => {
                 name="name"
                 id="name"
                 placeholder="Enter your name"
+                value={name}
+                onChange={handleNameChange}
+                required
                 className={styles.input}
               />
             </div>
@@ -32,6 +81,9 @@ export const RegistrationPage = () => {
                 name="email"
                 id="email"
                 placeholder="Enter your email"
+                value={email}
+                onChange={handleEmailChange}
+                required
                 className={styles.input}
               />
             </div>
@@ -45,10 +97,23 @@ export const RegistrationPage = () => {
                 name="password"
                 id="password"
                 placeholder="Enter your password"
+                value={password}
+                onChange={handlePasswordChange}
+                required
                 className={styles.input}
               />
             </div>
           </div>
+
+          {error && (
+            <ul className={styles.errors}>
+              {Object.values(error.errors).map((message) => (
+                <li key={message}>
+                  <p className={styles.errorMessage}>{message}</p>
+                </li>
+              ))}
+            </ul>
+          )}
 
           <button type="submit" className={styles.formButton}>
             Sign Up
@@ -56,9 +121,9 @@ export const RegistrationPage = () => {
 
           <p className={styles.switchText}>
             Already have an account?{' '}
-            <a href="." className={styles.linkText}>
+            <Link to={'/login'} className={styles.linkText}>
               Log in
-            </a>
+            </Link>
           </p>
         </form>
       </div>

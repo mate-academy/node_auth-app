@@ -92,3 +92,18 @@
     color: $color-accent-hover;
   }
 }
+
+.errors {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  list-style: disc;
+  color: $color-danger;
+  padding: 0 16px;
+}
+
+.errorMessage {
+  @include text-secondary;
+
+  color: $color-danger;
+}
