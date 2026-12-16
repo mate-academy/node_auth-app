@@ -3,12 +3,15 @@ import styles from './LoginPage.module.scss';
 import { useState } from 'react';
 import type { ApiError } from '../../types/ApiError';
 import { loginUser } from '../../api/api';
+import { useAuth } from '../../shared/contexts/AuthContext';
 
 export const LoginPage = () => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<null | ApiError>(null);
+
   const navigate = useNavigate();
+  const { setAuthData } = useAuth();
 
   const handleEmailChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     setEmail(event.target.value);
@@ -37,6 +40,8 @@ export const LoginPage = () => {
 
       return;
     }
+
+    setAuthData(response.data);
 
     navigate('/profile');
   };
