@@ -256,6 +256,12 @@ test(
     await request('/auth/logout', { status: 401 });
 
     await request('/auth/logout', {
+      cookie: active.cookie,
+      status: 401,
+    });
+
+    await request('/auth/logout', {
+      access: active.data.accessToken,
       cookie: 'refreshToken=invalid',
       status: 401,
     });
@@ -275,8 +281,23 @@ test(
 
     const refreshed = refreshes.find(({ status }) => status === 200);
 
-    await request('/auth/logout', { cookie: active.cookie, status: 204 });
-    await request('/auth/logout', { cookie: refreshed.cookie, status: 401 });
+    await request('/auth/logout', {
+      access: refreshed.data.accessToken,
+      cookie: active.cookie,
+      status: 401,
+    });
+
+    await request('/profile', {
+      method: 'GET',
+      access: refreshed.data.accessToken,
+      status: 200,
+    });
+
+    await request('/auth/logout', {
+      access: refreshed.data.accessToken,
+      cookie: refreshed.cookie,
+      status: 204,
+    });
     await request('/auth/refresh', { cookie: refreshed.cookie, status: 401 });
 
     await request('/profile', {
@@ -290,16 +311,23 @@ test(
       status: 200,
     });
 
-    const [racingRefresh] = await Promise.all([
+    const [racingRefresh, racingLogout] = await Promise.all([
       request('/auth/refresh', { cookie: racingSession.cookie }),
-      request('/auth/logout', { cookie: racingSession.cookie, status: 204 }),
+      request('/auth/logout', {
+        access: racingSession.data.accessToken,
+        cookie: racingSession.cookie,
+      }),
     ]);
 
-    assert.ok([200, 401].includes(racingRefresh.status));
+    const refreshWon = racingRefresh.status === 200;
 
-    await request('/auth/refresh', {
-      cookie: racingRefresh.cookie ?? racingSession.cookie,
-      status: 401,
+    assert.equal(racingRefresh.status, refreshWon ? 200 : 401);
+    assert.equal(racingLogout.status, refreshWon ? 401 : 204);
+
+    await request('/profile', {
+      method: 'GET',
+      access: racingSession.data.accessToken,
+      status: refreshWon ? 200 : 401,
     });
 
     const second = await request('/auth/login', {

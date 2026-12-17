@@ -1,6 +1,6 @@
 import express from 'express';
 import { authController } from '../controllers/auth.controller.js';
-import { guestOnly } from '../middlewares/auth.middleware.js';
+import { authMiddleware, guestOnly } from '../middlewares/auth.middleware.js';
 import { limitLoginByEmail, rateLimit } from '../middlewares/rateLimit.js';
 
 export const authRouter = express.Router();
@@ -23,7 +23,7 @@ authRouter.post(
   authController.login,
 );
 authRouter.post('/refresh', rateLimit(240), authController.refresh);
-authRouter.post('/logout', authController.logout);
+authRouter.post('/logout', authMiddleware, authController.logout);
 
 authRouter.post(
   '/forgot-password',

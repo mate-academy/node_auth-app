@@ -114,7 +114,12 @@ export const tokenService = {
 
     if (
       !payload ||
-      !(await Token.destroy({ where: activeSessionWhere(payload) }))
+      !(await Token.destroy({
+        where: {
+          ...activeSessionWhere(payload),
+          refreshTokenHash: hashToken(refreshToken),
+        },
+      }))
     ) {
       throw ApiError.unauthorized();
     }
