@@ -85,13 +85,8 @@ export const authController = {
   },
 
   async logout(req, res) {
-    const token = req.cookies.refreshToken;
-
-    if (typeof token === 'string' && token) {
-      await tokenService.logout(token);
-    }
-
     clearRefreshCookie(res);
+    await tokenService.logout(req.cookies.refreshToken);
     res.sendStatus(204);
   },
 

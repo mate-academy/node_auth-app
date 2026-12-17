@@ -65,6 +65,7 @@ async function changeEmail(id, email, password) {
     throw ApiError.badRequest('Your account changed. Please try again.');
   }
 
+  emailService.queueEmailChangeRequested(user.email, email);
   await emailService.sendEmailChange(email, link.token);
 }
 

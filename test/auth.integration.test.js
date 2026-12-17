@@ -39,24 +39,22 @@ test(
     assert.equal(tables.length, 0, 'Use an empty, disposable database');
 
     const { migrator } = await import('../src/utils/migrate.js');
+    const adoptSchema = process.env.AUTH_TEST_ADOPT_SCHEMA === '1';
 
-    if (process.env.AUTH_TEST_ADOPT_SCHEMA === '1') {
-      // Match the historical db:sync layout before migration tracking existed.
-      const { up } = await import(
-        '../src/migrations/000-create-auth-tables.js'
-      );
+    if (adoptSchema) {
+      const { SequelizeStorage } = await import('umzug');
+      const storage = new SequelizeStorage({ sequelize: client });
 
-      await up({ context: db });
+      for (const name of [
+        '000-create-auth-tables.js',
+        '001-add-password-reset-fields.js',
+        '002-add-email-change-fields.js',
+      ]) {
+        const { up } = await import(`../src/migrations/${name}`);
 
-      const first = await import(
-        '../src/migrations/001-add-password-reset-fields.js'
-      );
-      const emailChangeMigration = await import(
-        '../src/migrations/002-add-email-change-fields.js'
-      );
-
-      await first.up({ context: db });
-      await emailChangeMigration.up({ context: db });
+        await up({ context: db });
+        await storage.logMigration({ name });
+      }
 
       await db.bulkInsert('users', [
         {
@@ -70,7 +68,9 @@ test(
       ]);
     }
 
-    assert.equal((await migrator.up()).length, 4);
+    const applied = await migrator.up();
+
+    assert.equal(applied.length, adoptSchema ? 1 : 4);
     assert.equal((await migrator.up()).length, 0);
 
     assert.ok(
@@ -81,7 +81,7 @@ test(
 
     const { User } = await import('../src/models/user.js');
 
-    if (process.env.AUTH_TEST_ADOPT_SCHEMA === '1') {
+    if (adoptSchema) {
       assert.equal(
         await User.count({ where: { email: 'Existing@example.test' } }),
         1,
@@ -93,6 +93,7 @@ test(
       activation: undefined,
       reset: undefined,
       change: undefined,
+      changeRequested: undefined,
       notice: undefined,
     };
 
@@ -106,6 +107,10 @@ test(
 
     emailService.sendEmailChange = async (email, token) => {
       mail.change = token;
+    };
+
+    emailService.queueEmailChangeRequested = (oldEmail, newEmail) => {
+      mail.changeRequested = { oldEmail, newEmail };
     };
 
     emailService.queueEmailChanged = (oldEmail, newEmail) => {
@@ -236,6 +241,25 @@ test(
       'name',
     ]);
 
+    for (const path of [
+      '/auth/register',
+      '/auth/resend-activation',
+      '/auth/activate',
+      '/auth/login',
+      '/auth/forgot-password',
+      '/auth/reset-password',
+    ]) {
+      await request(path, { access: active.data.accessToken, status: 403 });
+      await request(path, { cookie: active.cookie, status: 403 });
+    }
+
+    await request('/auth/logout', { status: 401 });
+
+    await request('/auth/logout', {
+      cookie: 'refreshToken=invalid',
+      status: 401,
+    });
+
     await request('/auth/refresh', {
       cookie: active.cookie,
       origin: 'https://other.example.test',
@@ -252,6 +276,7 @@ test(
     const refreshed = refreshes.find(({ status }) => status === 200);
 
     await request('/auth/logout', { cookie: active.cookie, status: 204 });
+    await request('/auth/logout', { cookie: refreshed.cookie, status: 401 });
     await request('/auth/refresh', { cookie: refreshed.cookie, status: 401 });
 
     await request('/profile', {
@@ -316,6 +341,12 @@ test(
     });
 
     const oldChange = mail.change;
+
+    assert.deepEqual(mail.changeRequested, {
+      oldEmail: original,
+      newEmail: nextEmail,
+    });
+
     const changes = await Promise.all([
       request('/profile/password', {
         method: 'PATCH',

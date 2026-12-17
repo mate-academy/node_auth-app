@@ -98,13 +98,25 @@ export const tokenService = {
     return session?.user;
   },
 
+  async hasRefreshSession(refreshToken) {
+    const payload = jwtService.verifyRefreshToken(refreshToken);
+
+    return !!(
+      payload &&
+      (await findActiveSession(payload, {
+        refreshTokenHash: hashToken(refreshToken),
+      }))
+    );
+  },
+
   async logout(refreshToken) {
     const payload = jwtService.verifyRefreshToken(refreshToken);
 
-    if (payload) {
-      await Token.destroy({
-        where: { sessionId: payload.sessionId, userId: payload.id },
-      });
+    if (
+      !payload ||
+      !(await Token.destroy({ where: activeSessionWhere(payload) }))
+    ) {
+      throw ApiError.unauthorized();
     }
   },
 

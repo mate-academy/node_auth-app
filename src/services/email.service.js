@@ -61,6 +61,14 @@ export const emailService = {
     );
   },
 
+  queueEmailChangeRequested(oldEmail, newEmail) {
+    queue(
+      oldEmail,
+      'Email change requested',
+      `A request was made to change your account email to ${newEmail}. Contact support if you did not make this request.`,
+    );
+  },
+
   queueEmailChanged(oldEmail, newEmail) {
     queue(
       oldEmail,
