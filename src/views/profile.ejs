@@ -1,0 +1,105 @@
+<%- include('partials/header') %>
+
+<section class="card card--wide">
+  <h1 class="card__title">Profile</h1>
+
+  <dl class="info">
+    <dt class="info__term">Name</dt>
+    <dd class="info__value"><%= user.name %></dd>
+
+    <dt class="info__term">Email</dt>
+    <dd class="info__value"><%= user.email %></dd>
+
+    <% if (user.pendingEmail) { %>
+      <dt class="info__term">New email</dt>
+      <dd class="info__value"><%= user.pendingEmail %> (waiting for confirmation)</dd>
+    <% } %>
+  </dl>
+
+  <% if (success) { %>
+    <p class="notice notice--success"><%= success %></p>
+  <% } %>
+
+  <form class="form form--section" action="/profile/name" method="post" novalidate>
+    <h2 class="form__title">Change name</h2>
+
+    <%- include('partials/field', {
+      label: 'Name',
+      type: 'text',
+      name: 'name',
+      value: values.name === undefined ? user.name : values.name,
+      autocomplete: 'name',
+      error: errors.name,
+    }) %>
+
+    <button class="button" type="submit">Save name</button>
+  </form>
+
+  <form class="form form--section" action="/profile/password" method="post" novalidate>
+    <h2 class="form__title">Change password</h2>
+
+    <%- include('partials/field', {
+      label: 'Old password',
+      type: 'password',
+      name: 'oldPassword',
+      autocomplete: 'current-password',
+      error: errors.oldPassword,
+    }) %>
+
+    <%- include('partials/field', {
+      label: 'New password',
+      type: 'password',
+      name: 'newPassword',
+      autocomplete: 'new-password',
+      error: errors.newPassword,
+    }) %>
+
+    <%- include('partials/field', {
+      label: 'Confirmation',
+      type: 'password',
+      name: 'confirmation',
+      autocomplete: 'new-password',
+      error: errors.confirmation,
+    }) %>
+
+    <p class="form__hint">Password must have:</p>
+    <%- include('partials/password-rules') %>
+
+    <button class="button" type="submit">Save password</button>
+  </form>
+
+  <form class="form form--section" action="/profile/email" method="post" novalidate>
+    <h2 class="form__title">Change email</h2>
+    <p class="form__hint">We will send a confirmation link to the new email and let the old one know about the change.</p>
+
+    <%- include('partials/field', {
+      label: 'Password',
+      type: 'password',
+      name: 'password',
+      autocomplete: 'current-password',
+      error: errors.password,
+    }) %>
+
+    <%- include('partials/field', {
+      label: 'New email',
+      type: 'email',
+      name: 'email',
+      value: values.email,
+      autocomplete: 'email',
+      error: errors.email,
+    }) %>
+
+    <%- include('partials/field', {
+      label: 'Confirm new email',
+      type: 'email',
+      name: 'emailConfirmation',
+      value: values.emailConfirmation,
+      autocomplete: 'email',
+      error: errors.emailConfirmation,
+    }) %>
+
+    <button class="button" type="submit">Change email</button>
+  </form>
+</section>
+
+<%- include('partials/footer') %>

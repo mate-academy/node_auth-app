@@ -1,0 +1,16 @@
+<label class="field">
+  <span class="field__label"><%= label %></span>
+
+  <input
+    class="field__input<%= error ? ' field__input--error' : '' %>"
+    type="<%= type %>"
+    name="<%= name %>"
+    value="<%= locals.value || '' %>"
+    autocomplete="<%= locals.autocomplete || 'off' %>"
+    required
+  >
+
+  <% if (error) { %>
+    <span class="field__error"><%= error %></span>
+  <% } %>
+</label>

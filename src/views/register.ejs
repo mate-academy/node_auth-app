@@ -1,0 +1,42 @@
+<%- include('partials/header') %>
+
+<section class="card">
+  <h1 class="card__title">Sign up</h1>
+
+  <form class="form" action="/register" method="post" novalidate>
+    <%- include('partials/field', {
+      label: 'Name',
+      type: 'text',
+      name: 'name',
+      value: values.name,
+      autocomplete: 'name',
+      error: errors.name,
+    }) %>
+
+    <%- include('partials/field', {
+      label: 'Email',
+      type: 'email',
+      name: 'email',
+      value: values.email,
+      autocomplete: 'email',
+      error: errors.email,
+    }) %>
+
+    <%- include('partials/field', {
+      label: 'Password',
+      type: 'password',
+      name: 'password',
+      autocomplete: 'new-password',
+      error: errors.password,
+    }) %>
+
+    <p class="form__hint">Password must have:</p>
+    <%- include('partials/password-rules') %>
+
+    <button class="button" type="submit">Sign up</button>
+  </form>
+
+  <p class="card__footer">Already have an account? <a href="/login">Log in</a></p>
+</section>
+
+<%- include('partials/footer') %>
