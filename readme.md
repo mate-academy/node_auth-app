@@ -26,3 +26,11 @@ Implement an application that allows user to:
 - Implement Sign-up with Google, Facebook, Github (use Passport.js lib)
 - Profile page should allow to add/remove any social account
 - Add authentication to your Accounting App
+
+## How to run
+1. `npm install`
+2. Create a PostgreSQL database
+3. Copy `.env.example` to `.env` and fill it in (for Gmail use an app password)
+4. `npm start` and open `http://localhost:3000`
+
+Tables are created on start.

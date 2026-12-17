@@ -1,0 +1,12 @@
+<%- include('partials/header') %>
+
+<section class="card">
+  <h1 class="card__title"><%= title %></h1>
+  <p class="card__text"><%= text %></p>
+
+  <% if (locals.link) { %>
+    <a class="button" href="<%= link.href %>"><%= link.label %></a>
+  <% } %>
+</section>
+
+<%- include('partials/footer') %>

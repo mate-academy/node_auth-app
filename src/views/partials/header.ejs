@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title><%= title %> | Auth App</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <header class="header">
+    <a class="header__logo" href="/">Auth App</a>
+
+    <nav class="header__nav">
+      <% if (locals.user) { %>
+        <a class="header__link" href="/profile">Profile</a>
+
+        <form action="/logout" method="post">
+          <button class="header__button" type="submit">Log out</button>
+        </form>
+      <% } else { %>
+        <a class="header__link" href="/login">Log in</a>
+        <a class="header__link" href="/register">Sign up</a>
+      <% } %>
+    </nav>
+  </header>
+
+  <main class="main">
