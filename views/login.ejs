@@ -1,0 +1,9 @@
+<%- include('partials/header', { title: 'Log in' }) %>
+<% if (error) { %><p class="errors"><%= error %></p><% } %>
+<form method="post" action="/login">
+  <label>Email <input type="email" name="email" value="<%= values.email || '' %>" required></label>
+  <label>Password <input type="password" name="password" required></label>
+  <button type="submit">Log in</button>
+</form>
+<p><a href="/reset-password">Forgot password?</a> · <a href="/register">Register</a></p>
+<%- include('partials/footer') %>

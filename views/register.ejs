@@ -1,0 +1,11 @@
+<%- include('partials/header', { title: 'Register' }) %>
+<%- include('partials/errors', { errors }) %>
+<form method="post" action="/register">
+  <label>Name <input name="name" value="<%= values.name || '' %>" required></label>
+  <label>Email <input type="email" name="email" value="<%= values.email || '' %>" required></label>
+  <label>Password <input type="password" name="password" minlength="8" required></label>
+  <%- include('partials/password-rules') %>
+  <button type="submit">Create account</button>
+</form>
+<p>Already have an account? <a href="/login">Log in</a></p>
+<%- include('partials/footer') %>
