@@ -1,0 +1,9 @@
+<%- include('partials/header', { title: 'Choose a new password' }) %>
+<%- include('partials/errors', { errors }) %>
+<form method="post" action="/reset-password/<%= token %>">
+  <label>Password <input type="password" name="password" minlength="8" required></label>
+  <label>Confirmation <input type="password" name="confirmation" required></label>
+  <%- include('partials/password-rules') %>
+  <button type="submit">Save password</button>
+</form>
+<%- include('partials/footer') %>

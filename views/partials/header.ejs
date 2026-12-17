@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title><%= title %> · Auth App</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <nav class="nav">
+    <a href="/" class="logo">Auth App</a>
+    <% if (currentUser) { %>
+      <a href="/profile">Profile</a>
+      <form method="post" action="/logout" class="inline">
+        <button type="submit" class="link">Log out</button>
+      </form>
+    <% } else { %>
+      <a href="/login">Log in</a>
+      <a href="/register">Register</a>
+    <% } %>
+  </nav>
+  <main class="card">
+    <h1><%= title %></h1>

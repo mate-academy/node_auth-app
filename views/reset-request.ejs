@@ -1,0 +1,7 @@
+<%- include('partials/header', { title: 'Reset password' }) %>
+<% if (error) { %><p class="errors"><%= error %></p><% } %>
+<form method="post" action="/reset-password">
+  <label>Your email <input type="email" name="email" value="<%= values.email || '' %>" required></label>
+  <button type="submit">Send reset link</button>
+</form>
+<%- include('partials/footer') %>

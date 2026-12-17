@@ -1,0 +1,36 @@
+<%- include('partials/header', { title: 'Profile' }) %>
+<% if (flash) { %><p class="success"><%= flash %></p><% } %>
+<p>Signed in as <b><%= currentUser.name %></b> (<%= currentUser.email %>)</p>
+
+<section>
+  <h2>Change name</h2>
+  <%- include('partials/errors', { errors: errors.name }) %>
+  <form method="post" action="/profile/name">
+    <label>Name <input name="name" value="<%= currentUser.name %>" required></label>
+    <button type="submit">Save name</button>
+  </form>
+</section>
+
+<section>
+  <h2>Change password</h2>
+  <%- include('partials/errors', { errors: errors.password }) %>
+  <form method="post" action="/profile/password">
+    <label>Old password <input type="password" name="oldPassword" required></label>
+    <label>New password <input type="password" name="newPassword" minlength="8" required></label>
+    <label>Confirmation <input type="password" name="confirmation" required></label>
+    <%- include('partials/password-rules') %>
+    <button type="submit">Change password</button>
+  </form>
+</section>
+
+<section>
+  <h2>Change email</h2>
+  <%- include('partials/errors', { errors: errors.email }) %>
+  <form method="post" action="/profile/email">
+    <label>Password <input type="password" name="password" required></label>
+    <label>New email <input type="email" name="newEmail" required></label>
+    <label>Confirm new email <input type="email" name="confirmEmail" required></label>
+    <button type="submit">Change email</button>
+  </form>
+</section>
+<%- include('partials/footer') %>
