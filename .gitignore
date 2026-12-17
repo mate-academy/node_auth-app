@@ -9,5 +9,6 @@ node_modules
 .DS_Store
 
 # env files
-*.env
-.env*
+.env
+.env.*
+!.env.example
