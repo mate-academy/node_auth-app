@@ -13,7 +13,7 @@ export const usersController = {
       throw ApiError.notFound({ message: 'User not found.' });
     }
 
-    res.status(200).send({ userData: userService.normalize(userData) });
+    res.status(200).send(userService.normalize(userData));
   },
 
   changeUserName: async (req, res) => {
@@ -61,7 +61,7 @@ export const usersController = {
     const user = await userService.getUserData(userId);
 
     if (!(await bcrypt.compare(oldPassword, user.password))) {
-      throw ApiError.unauthorized({
+      throw ApiError.unprocessableEntity({
         message: 'Validation error.',
         errors: { password: 'Old passwords must match.' },
       });
@@ -95,7 +95,7 @@ export const usersController = {
     const user = await userService.getUserData(userId);
 
     if (!(await bcrypt.compare(password, user.password))) {
-      throw ApiError.unauthorized({
+      throw ApiError.unprocessableEntity({
         message: 'Validation error.',
         errors: { password: 'Wrong password.' },
       });

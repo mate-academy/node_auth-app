@@ -11,14 +11,34 @@ interface RequestOptions {
   method?: RequestMethod;
   data?: unknown;
   accessToken?: string;
+  isRetry?: boolean;
 }
 
 type Result<T> = { data: T; error: null } | { data: null; error: ApiError };
 
+interface AuthCallbacks {
+  onAuthError: () => void;
+  onTokenRefresh: (accessToken: string) => void;
+}
+
+let authCallbacks: AuthCallbacks | null = null;
+
+export const setAuthCallbacks = (
+  onAuthError: AuthCallbacks['onAuthError'],
+  onTokenRefresh: AuthCallbacks['onTokenRefresh'],
+) => {
+  authCallbacks = {
+    onAuthError,
+    onTokenRefresh,
+  };
+};
+
 const request = async <T>(
   url: string,
-  { method = 'GET', data, accessToken }: RequestOptions = {},
+  requestOptions: RequestOptions = {},
 ): Promise<Result<T>> => {
+  const { method = 'GET', data, accessToken, isRetry } = requestOptions;
+
   const options: RequestInit = { method };
 
   options.credentials = 'include';
@@ -35,6 +55,26 @@ const request = async <T>(
   }
 
   const response = await fetch(BASE_URL + url, options);
+
+  if (response.status === 401 && accessToken && !isRetry) {
+    const refreshResponse = await refresh();
+
+    if (refreshResponse.error) {
+      authCallbacks?.onAuthError();
+
+      return { data: null, error: refreshResponse.error };
+    }
+
+    const newAccessToken = refreshResponse.data.accessToken;
+
+    authCallbacks?.onTokenRefresh(newAccessToken);
+
+    return request<T>(url, {
+      ...requestOptions,
+      accessToken: newAccessToken,
+      isRetry: true,
+    });
+  }
 
   const payload = await response.json();
 
