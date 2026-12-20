@@ -1,21 +1,20 @@
 import { BadRequestException, ConflictException, Inject, Injectable, UnauthorizedException } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
-import { HashingService } from '../hashing/hashing.service';
+import { HashingService } from '../hashing';
 import { SignUpDto } from './dto/sign-up.dto/sign-up.dto';
 import { Prisma, type User } from '../../../generated/prisma/client';
 import { SignInDto } from './dto/sign-in.dto/sign-in.dto';
 import { ConfigType } from '@nestjs/config';
 import jwtConfig from '../config/jwt.config';
 import { JwtService } from '@nestjs/jwt';
-import { ActiveUserData } from '../interfaces/active-user-data.interface';
+import { ActiveUserData } from '../interfaces';
 import { RefreshTokenDto } from './dto/refresh-token/refresh-token.dto';
-import {
-  InvalidatedRefreshTokenError,
-  RefreshTokenIdsStorage,
-} from './refresh-token-ids.storage/refresh-token-ids.storage';
+import { InvalidatedRefreshTokenError, RefreshTokenIdsStorage } from './refresh-token-ids.storage';
 import { randomUUID } from 'node:crypto';
 import { Permission, PermissionType } from '../authorization/permission.type';
 import { OtpAuthenticationService } from './otp-authentication.service';
+import { MailService } from '../../mail/mail.service';
+import { EmailVerificationService } from './email-verification.service';
 
 @Injectable()
 export class AuthenticationService {
@@ -27,6 +26,8 @@ export class AuthenticationService {
     private readonly jwtConfiguration: ConfigType<typeof jwtConfig>,
     private readonly refreshTokenIdsStorage: RefreshTokenIdsStorage,
     private readonly otpAuthService: OtpAuthenticationService,
+    private readonly mailService: MailService,
+    private readonly emailVerificationService: EmailVerificationService,
   ) {}
 
   async signUp(signUpDto: SignUpDto) {
@@ -39,27 +40,37 @@ export class AuthenticationService {
 
     const passwordHash = await this.hashingService.hash(signUpDto.password);
 
-    try {
-      return await this.prisma.user.create({
+    const user = await this.prisma.user
+      .create({
         data: {
+          name: signUpDto.name,
           email,
           phone,
           passwordHash,
         },
         select: {
           id: true,
+          name: true,
           email: true,
           phone: true,
           createdAt: true,
         },
-      });
-    } catch (error) {
-      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
-        throw new ConflictException('Email or phone is already registered');
-      }
+      })
+      .catch((error: unknown) => {
+        if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
+          throw new ConflictException('Email or phone is already registered');
+        }
 
-      throw error;
+        throw error;
+      });
+
+    if (user.email) {
+      const token = await this.emailVerificationService.createToken(user.id);
+
+      await this.mailService.sendVerificationEmail(user.email, token);
     }
+
+    return user;
   }
 
   async signIn(signInDto: SignInDto) {

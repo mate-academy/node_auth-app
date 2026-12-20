@@ -4,7 +4,7 @@ import { APP_GUARD } from '@nestjs/core';
 import { JwtModule } from '@nestjs/jwt';
 
 import { PrismaModule } from '../prisma/prisma.module';
-
+import { EmailVerificationService } from './authentication/email-verification.service';
 import {
   ApiKeysService,
   AuthenticationController,
@@ -12,6 +12,7 @@ import {
   OtpAuthenticationService,
   RefreshTokenIdsStorage,
 } from './authentication';
+import { MailService } from '../mail/mail.service';
 import { AccessTokenGuard, ApiKeyGuard, AuthenticationGuard } from './authentication/guards';
 import { GoogleAuthenticationController, GoogleAuthenticationService } from './authentication/social';
 import { PermissionsGuard, PoliciesGuard, RolesGuard } from './authorization/guards';
@@ -29,6 +30,8 @@ export const REQUEST_USER_KEY = 'user';
       provide: HashingService,
       useClass: Argon2Service,
     },
+    MailService,
+    EmailVerificationService,
     AuthenticationService,
     GoogleAuthenticationService,
     OtpAuthenticationService,

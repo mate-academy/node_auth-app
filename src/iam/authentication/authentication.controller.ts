@@ -6,10 +6,12 @@ import { Auth } from './decorators/auth.decorator';
 import { AuthType } from './enums/auth-type.enum';
 import { RefreshTokenDto } from './dto/refresh-token/refresh-token.dto';
 import { ActiveUser } from '../decorators/active-user.decorator';
-import { ActiveUserData } from '../interfaces/active-user-data.interface';
+import { ActiveUserData } from '../interfaces';
 import { OtpAuthenticationService } from './otp-authentication.service';
+import { EmailVerificationService } from './email-verification.service';
 import { toFileStream } from 'qrcode';
 import type { Response } from 'express';
+import { VerifyEmailDto } from './dto/verify-email.dto/verify-email.dto';
 
 @Auth(AuthType.None)
 @Controller('authentication')
@@ -17,6 +19,7 @@ export class AuthenticationController {
   constructor(
     private readonly authService: AuthenticationService,
     private readonly otpAuthService: OtpAuthenticationService,
+    private readonly emailVerificationService: EmailVerificationService,
   ) {}
 
   @Post('sign-up')
@@ -45,5 +48,15 @@ export class AuthenticationController {
 
     response.type('png');
     toFileStream(response, uri);
+  }
+  @Auth(AuthType.None)
+  @HttpCode(HttpStatus.OK)
+  @Post('verify-email')
+  async verifyEmail(@Body() dto: VerifyEmailDto) {
+    await this.emailVerificationService.verifyEmail(dto.token);
+
+    return {
+      message: 'Email confirmed successfully',
+    };
   }
 }
