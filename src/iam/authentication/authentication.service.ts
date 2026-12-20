@@ -1,4 +1,11 @@
-import { BadRequestException, ConflictException, Inject, Injectable, UnauthorizedException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
+  Inject,
+  Injectable,
+  UnauthorizedException,
+} from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
 import { HashingService } from '../hashing';
 import { SignUpDto } from './dto/sign-up.dto/sign-up.dto';
@@ -111,6 +118,10 @@ export class AuthenticationService {
       }
     }
 
+    if (user.email && !user.emailVerifiedAt) {
+      throw new ForbiddenException('Please verify your email address before signing in');
+    }
+
     return this.generateTokens(user);
   }
 
@@ -167,6 +178,39 @@ export class AuthenticationService {
       }
       throw new UnauthorizedException();
     }
+  }
+
+  async resendVerification(email: string): Promise<void> {
+    const user = await this.prisma.user.findUnique({
+      where: { email },
+      select: {
+        id: true,
+        email: true,
+        emailVerifiedAt: true,
+      },
+    });
+
+    if (!user || !user.email || user.emailVerifiedAt) {
+      return;
+    }
+
+    const latestToken = await this.prisma.emailVerificationToken.findFirst({
+      where: { userId: user.id },
+      orderBy: { createdAt: 'desc' },
+      select: { createdAt: true },
+    });
+
+    if (latestToken && Date.now() - latestToken.createdAt.getTime() < 60_000) {
+      return;
+    }
+
+    const token = await this.emailVerificationService.createToken(user.id);
+
+    await this.mailService.sendVerificationEmail(user.email, token);
+  }
+
+  async signOut(userId: string): Promise<void> {
+    await this.refreshTokenIdsStorage.invalidate(userId);
   }
 
   private signToken<T>(userId: string, expiresIn: number, payload?: T) {

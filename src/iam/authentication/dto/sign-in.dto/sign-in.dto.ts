@@ -1,19 +1,11 @@
-import { IsEmail, IsNotEmpty, IsOptional, IsString, Matches, MaxLength, MinLength } from 'class-validator';
-import { Transform } from 'class-transformer';
+import { IsEmail, IsNotEmpty, IsOptional, IsString, Matches, MaxLength } from 'class-validator';
 
 export class SignInDto {
-  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
-  @IsString()
-  @MinLength(1)
-  @MaxLength(100)
-  name: string;
-
   @IsOptional()
   @IsEmail()
   @MaxLength(320)
   email?: string;
 
-  @IsOptional()
   @IsOptional()
   @Matches(/^\+[1-9]\d{7,14}$/)
   phone?: string;
