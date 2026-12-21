@@ -76,6 +76,10 @@ const request = async <T>(
     });
   }
 
+  if (response.status === 204) {
+    return { data: null as T, error: null };
+  }
+
   const payload = await response.json();
 
   if (!response.ok) {
@@ -106,4 +110,8 @@ export const getUserData = (accessToken: string) => {
 
 export const activateUser = (activationToken: string) => {
   return request<UserAuthData>(`/auth/activation/${activationToken}`);
+};
+
+export const logout = () => {
+  return request<null>('/auth/logout');
 };

@@ -1,13 +1,25 @@
+import { logout } from '../../api/api';
+import { useRequiredAuth } from '../../shared/contexts/AuthContext';
 import styles from './ProfilePage.module.scss';
 
 export const ProfilePage = () => {
+  const { authData, setAuthData } = useRequiredAuth();
+
+  const { name, email } = authData.user;
+
+  const handleLogout = async () => {
+    await logout();
+
+    setAuthData(null);
+  };
+
   return (
     <div className={styles.profilePage}>
       <div className={styles.container}>
         <div className={styles.header}>
           <h1 className={styles.headerText}>Profile Settings</h1>
           <p className={styles.headerDescr}>
-            Manage your account settings and preferences
+            Manage your account settings
           </p>
         </div>
 
@@ -16,30 +28,23 @@ export const ProfilePage = () => {
             <h2 className={styles.sectionHeader}>Personal Information</h2>
 
             <div className={styles.inputContainer}>
-              <label htmlFor="name" className={styles.labelText}>
-                Name
-              </label>
-              <input
-                type="text"
-                name="name"
-                id="name"
-                className={styles.input}
-              />
+              <span className={styles.labelText}>Name</span>
+              <span className={styles.labelText}>{name}</span>
             </div>
 
             <div className={styles.inputContainer}>
-              <label htmlFor="email" className={styles.labelText}>
-                Email address
-              </label>
-              <input
-                type="email"
-                name="email"
-                id="email"
-                className={styles.input}
-              />
+              <span className={styles.labelText}>Email address</span>
+              <span className={styles.labelText}>{email}</span>
             </div>
           </div>
-          <div className={styles.securitySettings}>asdfasdf</div>
+
+          <button
+            type="button"
+            onClick={handleLogout}
+            className={styles.button}
+          >
+            Logout
+          </button>
         </div>
       </div>
     </div>

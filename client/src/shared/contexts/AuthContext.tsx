@@ -83,3 +83,13 @@ export const useAuth = () => {
 
   return authData;
 };
+
+export const useRequiredAuth = () => {
+  const { authData, ...rest } = useAuth();
+
+  if (!authData) {
+    throw new Error('useRequiredAuth must be used within RequireAuth');
+  }
+
+  return { authData, ...rest };
+};

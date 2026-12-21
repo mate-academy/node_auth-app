@@ -80,3 +80,18 @@
   flex-direction: column;
   gap: 4px;
 }
+
+.button {
+  padding: 14px 0;
+  background-color: $color-accent;
+  border: 1px solid $color-accent;
+  border-radius: $border-radius-element;
+  cursor: pointer;
+
+  @include text-button;
+
+  &:hover {
+    background-color: $color-text-button;
+    color: $color-accent;
+  }
+}
