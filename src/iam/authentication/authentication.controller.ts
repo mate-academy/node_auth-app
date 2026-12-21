@@ -19,6 +19,9 @@ import { PasswordResetService } from './password-reset.service';
 import { ChangePasswordDto } from './dto/change-password.dto/change-password.dto';
 import { ChangeEmailDto } from './dto/change-email.dto/change-email.dto';
 import { ConfirmEmailChangeDto } from './dto/confirm-email-change.dto/confirm-email-change.dto';
+import { SetupTfaDto } from './dto/setup-tfa.dto/setup-tfa.dto';
+import { ConfirmTfaDto } from './dto/confirm-tfa.dto/confirm-tfa.dto';
+import { DisableTfaDto } from './dto/disable-tfa.dto/disable-tfa.dto';
 
 @Auth(AuthType.None)
 @Controller('authentication')
@@ -47,12 +50,8 @@ export class AuthenticationController {
   @Auth(AuthType.Bearer)
   @HttpCode(HttpStatus.OK)
   @Post('2fa/generate')
-  async generateQrCode(@ActiveUser() activeUser: ActiveUserData, @Res() response: Response) {
-    const accountLabel = activeUser.email ?? activeUser.phone ?? activeUser.sub;
-
-    const { secret, uri } = this.otpAuthService.generateSecret(accountLabel);
-
-    await this.otpAuthService.enableTfaForUser(activeUser.sub, secret);
+  async generateQrCode(@ActiveUser() activeUser: ActiveUserData, @Body() dto: SetupTfaDto, @Res() response: Response) {
+    const { uri } = await this.otpAuthService.prepareSetup(activeUser.sub, dto.currentPassword, dto.tfaCode);
 
     response.type('png');
     toFileStream(response, uri);
@@ -136,5 +135,19 @@ export class AuthenticationController {
     return {
       message: 'Email changed successfully. Please sign in with your new email',
     };
+  }
+
+  @Auth(AuthType.Bearer)
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @Post('2fa/confirm')
+  async confirmTfa(@ActiveUser() activeUser: ActiveUserData, @Body() dto: ConfirmTfaDto): Promise<void> {
+    await this.otpAuthService.confirmSetup(activeUser.sub, dto.code);
+  }
+
+  @Auth(AuthType.Bearer)
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @Post('2fa/disable')
+  async disableTfa(@ActiveUser() activeUser: ActiveUserData, @Body() dto: DisableTfaDto): Promise<void> {
+    await this.authService.disableTfa(activeUser.sub, dto.currentPassword, dto.code);
   }
 }

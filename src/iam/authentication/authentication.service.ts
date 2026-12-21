@@ -117,7 +117,7 @@ export class AuthenticationService {
         throw new UnauthorizedException('Invalid 2FA code');
       }
 
-      const isValid = await this.otpAuthService.verifyCode(signInDto.tfaCode, user.tfaSecret);
+      const isValid = await this.otpAuthService.verifyUserCode(user.id, signInDto.tfaCode, user.tfaSecret);
 
       if (!isValid) {
         throw new UnauthorizedException('Invalid 2FA code');
@@ -324,5 +324,11 @@ export class AuthenticationService {
         expiresIn,
       },
     );
+  }
+
+  async disableTfa(userId: string, currentPassword: string, code: string): Promise<void> {
+    await this.otpAuthService.disable(userId, currentPassword, code);
+
+    await this.refreshTokenIdsStorage.invalidate(userId);
   }
 }

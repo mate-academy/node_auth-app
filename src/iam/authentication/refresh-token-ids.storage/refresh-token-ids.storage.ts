@@ -1,27 +1,38 @@
 import { Injectable, OnApplicationBootstrap, OnApplicationShutdown } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import Redis from 'ioredis';
 
 export class InvalidatedRefreshTokenError extends Error {}
 
 @Injectable()
 export class RefreshTokenIdsStorage implements OnApplicationBootstrap, OnApplicationShutdown {
-  private redisClient: Redis;
+  private readonly redisClient: Redis;
 
-  onApplicationBootstrap() {
-    // TODO: Ideally, we should move this to the dedicated "RedisModule"
-    // instead of initiating the connection here.
-    this.redisClient = new Redis({
-      host: 'localhost',
-      port: 6379,
+  private readonly refreshTokenTtl: number;
+
+  constructor(configService: ConfigService) {
+    this.redisClient = new Redis(configService.getOrThrow<string>('REDIS_URL'), {
+      lazyConnect: true,
+      maxRetriesPerRequest: 1,
     });
+
+    this.refreshTokenTtl = configService.getOrThrow<number>('JWT_REFRESH_TOKEN_TTL');
   }
 
-  onApplicationShutdown() {
-    return this.redisClient.quit();
+  async onApplicationBootstrap(): Promise<void> {
+    await this.redisClient.connect();
+  }
+
+  async onApplicationShutdown(): Promise<void> {
+    if (this.redisClient.status === 'ready') {
+      await this.redisClient.quit();
+    } else {
+      this.redisClient.disconnect();
+    }
   }
 
   async insert(userId: string, tokenId: string): Promise<void> {
-    await this.redisClient.set(this.getKey(userId), tokenId);
+    await this.redisClient.set(this.getKey(userId), tokenId, 'EX', this.refreshTokenTtl);
   }
 
   async validate(userId: string, tokenId: string): Promise<boolean> {
@@ -31,7 +42,7 @@ export class RefreshTokenIdsStorage implements OnApplicationBootstrap, OnApplica
       throw new InvalidatedRefreshTokenError();
     }
 
-    return storedId === tokenId;
+    return true;
   }
 
   async invalidate(userId: string): Promise<void> {

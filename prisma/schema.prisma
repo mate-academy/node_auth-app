@@ -13,18 +13,20 @@ datasource db {
 }
 
 model User {
-  id              String    @id @default(uuid()) @db.Uuid
-  name            String    @default("") @db.VarChar(100)
-  email           String?   @unique @db.VarChar(320)
-  phone           String?   @unique @db.VarChar(20)
-  passwordHash    String?   @map("password_hash") @db.VarChar(255)
-  googleId        String?   @unique @map("google_id")
-  isTfaEnabled    Boolean   @default(false) @map("is_tfa_enabled")
-  tfaSecret       String?   @map("tfa_secret")
-  emailVerifiedAt DateTime? @map("email_verified_at")
-  phoneVerifiedAt DateTime? @map("phone_verified_at")
-  createdAt       DateTime  @default(now()) @map("created_at")
-  updatedAt       DateTime  @updatedAt @map("updated_at")
+  id                  String    @id @default(uuid()) @db.Uuid
+  name                String    @default("") @db.VarChar(100)
+  email               String?   @unique @db.VarChar(320)
+  phone               String?   @unique @db.VarChar(20)
+  passwordHash        String?   @map("password_hash") @db.VarChar(255)
+  googleId            String?   @unique @map("google_id")
+  isTfaEnabled        Boolean   @default(false) @map("is_tfa_enabled")
+  tfaSecret           String?   @map("tfa_secret")
+  pendingTfaSecret    String?   @map("pending_tfa_secret")
+  pendingTfaExpiresAt DateTime? @map("pending_tfa_expires_at")
+  emailVerifiedAt     DateTime? @map("email_verified_at")
+  phoneVerifiedAt     DateTime? @map("phone_verified_at")
+  createdAt           DateTime  @default(now()) @map("created_at")
+  updatedAt           DateTime  @updatedAt @map("updated_at")
 
   emailVerificationTokens EmailVerificationToken[]
   passwordResetTokens     PasswordResetToken[]
