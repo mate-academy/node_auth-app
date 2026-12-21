@@ -22,6 +22,7 @@ import { Argon2Service, HashingService } from './hashing';
 import { PasswordResetService } from './authentication/password-reset.service';
 import { EmailChangeService } from './authentication/email-change.service';
 import { TfaSecretEncryptionService } from './authentication/tfa-secret-encryption.service';
+import { AuthAttemptsService } from './authentication/auth-attempts.service';
 
 export const REQUEST_USER_KEY = 'user';
 
@@ -33,6 +34,7 @@ export const REQUEST_USER_KEY = 'user';
       provide: HashingService,
       useClass: Argon2Service,
     },
+    AuthAttemptsService,
     MailService,
     TfaSecretEncryptionService,
     EmailChangeService,

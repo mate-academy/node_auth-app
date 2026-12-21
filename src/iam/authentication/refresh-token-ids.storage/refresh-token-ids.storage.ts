@@ -1,42 +1,26 @@
-import { Injectable, OnApplicationBootstrap, OnApplicationShutdown } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import Redis from 'ioredis';
+import { RedisService } from '../../../redis/redis.service';
 
 export class InvalidatedRefreshTokenError extends Error {}
 
 @Injectable()
-export class RefreshTokenIdsStorage implements OnApplicationBootstrap, OnApplicationShutdown {
-  private readonly redisClient: Redis;
-
+export class RefreshTokenIdsStorage {
   private readonly refreshTokenTtl: number;
 
-  constructor(configService: ConfigService) {
-    this.redisClient = new Redis(configService.getOrThrow<string>('REDIS_URL'), {
-      lazyConnect: true,
-      maxRetriesPerRequest: 1,
-    });
-
+  constructor(
+    private readonly redis: RedisService,
+    configService: ConfigService,
+  ) {
     this.refreshTokenTtl = configService.getOrThrow<number>('JWT_REFRESH_TOKEN_TTL');
   }
 
-  async onApplicationBootstrap(): Promise<void> {
-    await this.redisClient.connect();
-  }
-
-  async onApplicationShutdown(): Promise<void> {
-    if (this.redisClient.status === 'ready') {
-      await this.redisClient.quit();
-    } else {
-      this.redisClient.disconnect();
-    }
-  }
-
   async insert(userId: string, tokenId: string): Promise<void> {
-    await this.redisClient.set(this.getKey(userId), tokenId, 'EX', this.refreshTokenTtl);
+    await this.redis.client.set(this.getKey(userId), tokenId, 'EX', this.refreshTokenTtl);
   }
 
   async validate(userId: string, tokenId: string): Promise<boolean> {
-    const storedId = await this.redisClient.get(this.getKey(userId));
+    const storedId = await this.redis.client.get(this.getKey(userId));
 
     if (storedId !== tokenId) {
       throw new InvalidatedRefreshTokenError();
@@ -46,7 +30,7 @@ export class RefreshTokenIdsStorage implements OnApplicationBootstrap, OnApplica
   }
 
   async invalidate(userId: string): Promise<void> {
-    await this.redisClient.del(this.getKey(userId));
+    await this.redis.client.del(this.getKey(userId));
   }
 
   private getKey(userId: string): string {

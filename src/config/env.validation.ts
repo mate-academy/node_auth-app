@@ -77,5 +77,9 @@ export function validateEnvironment(config: Record<string, unknown>) {
     GOOGLE_CLIENT_ID: requiredString(config, 'GOOGLE_CLIENT_ID'),
     TFA_APP_NAME: requiredString(config, 'TFA_APP_NAME'),
     TFA_ENCRYPTION_KEY: tfaEncryptionKey,
+    THROTTLE_TTL_MS: positiveInteger(config, 'THROTTLE_TTL_MS', CONFIG_DEFAULTS.throttleTtlMs),
+    THROTTLE_LIMIT: positiveInteger(config, 'THROTTLE_LIMIT', CONFIG_DEFAULTS.throttleLimit),
+    AUTH_FAILURE_LIMIT: positiveInteger(config, 'AUTH_FAILURE_LIMIT', CONFIG_DEFAULTS.authFailureLimit),
+    AUTH_FAILURE_WINDOW_MS: positiveInteger(config, 'AUTH_FAILURE_WINDOW_MS', CONFIG_DEFAULTS.authFailureWindowMs),
   };
 }

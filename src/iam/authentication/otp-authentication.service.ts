@@ -1,8 +1,10 @@
-import { Injectable, BadRequestException, ConflictException, NotFoundException, OnModuleInit } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, NotFoundException, OnModuleInit } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { generateSecret, generateURI, verify } from 'otplib';
+
 import { PrismaService } from '../../prisma/prisma.service';
 import { HashingService } from '../hashing';
+import { AuthAttemptsService } from './auth-attempts.service';
 import { TfaSecretEncryptionService } from './tfa-secret-encryption.service';
 
 const TFA_SETUP_TTL_MS = 10 * 60 * 1000;
@@ -14,30 +16,8 @@ export class OtpAuthenticationService implements OnModuleInit {
     private readonly prisma: PrismaService,
     private readonly hashingService: HashingService,
     private readonly secretEncryption: TfaSecretEncryptionService,
+    private readonly authAttempts: AuthAttemptsService,
   ) {}
-
-  generateSecret(accountLabel: string) {
-    const secret = generateSecret();
-
-    const appName = this.configService.getOrThrow<string>('TFA_APP_NAME');
-
-    const uri = generateURI({
-      issuer: appName,
-      label: accountLabel,
-      secret,
-    });
-
-    return { uri, secret };
-  }
-
-  async verifyCode(code: string, secret: string): Promise<boolean> {
-    const result = await verify({
-      token: code,
-      secret,
-    });
-
-    return result.valid;
-  }
 
   async onModuleInit(): Promise<void> {
     const users = await this.prisma.user.findMany({
@@ -78,6 +58,28 @@ export class OtpAuthenticationService implements OnModuleInit {
     }
   }
 
+  generateSecret(accountLabel: string) {
+    const secret = generateSecret();
+    const appName = this.configService.getOrThrow<string>('TFA_APP_NAME');
+
+    const uri = generateURI({
+      issuer: appName,
+      label: accountLabel,
+      secret,
+    });
+
+    return { uri, secret };
+  }
+
+  async verifyCode(code: string, secret: string): Promise<boolean> {
+    const result = await verify({
+      token: code,
+      secret,
+    });
+
+    return result.valid;
+  }
+
   async verifyUserCode(userId: string, code: string, encryptedSecret: string): Promise<boolean> {
     const secret = this.secretEncryption.decrypt(encryptedSecret, userId);
 
@@ -85,6 +87,18 @@ export class OtpAuthenticationService implements OnModuleInit {
   }
 
   async prepareSetup(userId: string, currentPassword: string, tfaCode?: string) {
+    return this.runManagedAttempt(userId, () => this.performPrepareSetup(userId, currentPassword, tfaCode));
+  }
+
+  async confirmSetup(userId: string, code: string): Promise<void> {
+    await this.runManagedAttempt(userId, () => this.performConfirmSetup(userId, code));
+  }
+
+  async disable(userId: string, currentPassword: string, code: string): Promise<void> {
+    await this.runManagedAttempt(userId, () => this.performDisable(userId, currentPassword, code));
+  }
+
+  private async performPrepareSetup(userId: string, currentPassword: string, tfaCode?: string) {
     const user = await this.prisma.user.findUnique({
       where: { id: userId },
       select: {
@@ -146,7 +160,7 @@ export class OtpAuthenticationService implements OnModuleInit {
     return { uri };
   }
 
-  async confirmSetup(userId: string, code: string): Promise<void> {
+  private async performConfirmSetup(userId: string, code: string): Promise<void> {
     const user = await this.prisma.user.findUnique({
       where: { id: userId },
       select: {
@@ -194,7 +208,7 @@ export class OtpAuthenticationService implements OnModuleInit {
     }
   }
 
-  async disable(userId: string, currentPassword: string, code: string): Promise<void> {
+  private async performDisable(userId: string, currentPassword: string, code: string): Promise<void> {
     const user = await this.prisma.user.findUnique({
       where: { id: userId },
       select: {
@@ -246,5 +260,25 @@ export class OtpAuthenticationService implements OnModuleInit {
     if (updated.count !== 1) {
       throw new ConflictException('Account settings have changed. Please try again');
     }
+  }
+
+  private async runManagedAttempt<T>(userId: string, action: () => Promise<T>): Promise<T> {
+    await this.authAttempts.assertAllowed('tfa-manage', userId);
+
+    let result: T;
+
+    try {
+      result = await action();
+    } catch (error) {
+      if (error instanceof BadRequestException) {
+        await this.authAttempts.recordFailure('tfa-manage', userId);
+      }
+
+      throw error;
+    }
+
+    await this.authAttempts.reset('tfa-manage', userId);
+
+    return result;
   }
 }

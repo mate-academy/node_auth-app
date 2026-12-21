@@ -26,6 +26,7 @@ import { PasswordResetService } from './password-reset.service';
 import { ChangePasswordDto } from './dto/change-password.dto/change-password.dto';
 import { EmailChangeService } from './email-change.service';
 import { ChangeEmailDto } from './dto/change-email.dto/change-email.dto';
+import { AuthAttemptsService } from './auth-attempts.service';
 
 @Injectable()
 export class AuthenticationService {
@@ -41,6 +42,7 @@ export class AuthenticationService {
     private readonly emailVerificationService: EmailVerificationService,
     private readonly passwordResetService: PasswordResetService,
     private readonly emailChangeService: EmailChangeService,
+    private readonly authAttempts: AuthAttemptsService,
   ) {}
 
   async signUp(signUpDto: SignUpDto) {
@@ -102,30 +104,48 @@ export class AuthenticationService {
           where: { phone },
         });
 
+    const identifier = user ? `user:${user.id}` : email ? `email:${email}` : `phone:${phone}`;
+
+    await this.authAttempts.assertAllowed('sign-in', identifier);
+
     if (!user || !user.passwordHash) {
+      await this.authAttempts.recordFailure('sign-in', identifier);
+
       throw new UnauthorizedException('Invalid credentials');
     }
 
     const passwordMatches = await this.hashingService.compare(signInDto.password, user.passwordHash);
 
     if (!passwordMatches) {
+      await this.authAttempts.recordFailure('sign-in', identifier);
+
       throw new UnauthorizedException('Invalid credentials');
     }
 
+    await this.authAttempts.reset('sign-in', identifier);
+
+    if (user.email && !user.emailVerifiedAt) {
+      throw new ForbiddenException('Please verify your email address before signing in');
+    }
+
     if (user.isTfaEnabled) {
+      await this.authAttempts.assertAllowed('tfa-login', user.id);
+
       if (!signInDto.tfaCode || !user.tfaSecret) {
+        await this.authAttempts.recordFailure('tfa-login', user.id);
+
         throw new UnauthorizedException('Invalid 2FA code');
       }
 
       const isValid = await this.otpAuthService.verifyUserCode(user.id, signInDto.tfaCode, user.tfaSecret);
 
       if (!isValid) {
+        await this.authAttempts.recordFailure('tfa-login', user.id);
+
         throw new UnauthorizedException('Invalid 2FA code');
       }
-    }
 
-    if (user.email && !user.emailVerifiedAt) {
-      throw new ForbiddenException('Please verify your email address before signing in');
+      await this.authAttempts.reset('tfa-login', user.id);
     }
 
     return this.generateTokens(user);
