@@ -1,5 +1,6 @@
 import { logout } from '../../api/api';
 import { useRequiredAuth } from '../../shared/contexts/AuthContext';
+import { ChangeEmailForm } from './components/ChangeEmailForm';
 import { ChangeNameForm } from './components/ChangeNameForm';
 import styles from './ProfilePage.module.scss';
 
@@ -19,9 +20,7 @@ export const ProfilePage = () => {
       <div className={styles.container}>
         <div className={styles.header}>
           <h1 className={styles.headerText}>Profile Settings</h1>
-          <p className={styles.headerDescr}>
-            Manage your account settings
-          </p>
+          <p className={styles.headerDescr}>Manage your account settings</p>
         </div>
 
         <div className={styles.settings}>
@@ -39,6 +38,8 @@ export const ProfilePage = () => {
               <span className={styles.labelText}>Email address</span>
               <span className={styles.labelText}>{email}</span>
             </div>
+
+            <ChangeEmailForm />
           </div>
 
           <button

@@ -1,0 +1,51 @@
+@use '../../../../styles/variables' as *;
+@use '../../../../styles/mixins' as *;
+
+.form {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.inputs {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.labelText {
+  @include text-label;
+}
+
+.input {
+  padding: 16px;
+  border: 1px solid $color-border-input;
+  border-radius: $border-radius-element;
+  background-color: $color-element;
+
+  &::placeholder {
+    @include text-placeholder;
+  }
+}
+
+.inputContainer {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.button {
+  padding: 14px 0;
+  background-color: $color-accent;
+  border: 1px solid $color-accent;
+  border-radius: $border-radius-element;
+  cursor: pointer;
+
+  @include text-button;
+
+  &:hover {
+    background-color: $color-text-button;
+    color: $color-accent;
+  }
+}

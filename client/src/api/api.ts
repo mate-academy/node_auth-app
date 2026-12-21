@@ -123,3 +123,19 @@ export const changeName = (newName: string, accessToken: string) => {
     accessToken,
   });
 };
+
+export const changeEmail = (
+  password: string,
+  pendingEmail: string,
+  accessToken: string,
+) => {
+  return request<null>('/users/me/email', {
+    method: 'PATCH',
+    data: { password, pendingEmail },
+    accessToken,
+  });
+};
+
+export const confirmNewEmail = (activationToken: string) => {
+  return request<null>(`/auth/new-email-confirmation/${activationToken}`);
+};

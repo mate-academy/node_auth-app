@@ -13,6 +13,7 @@ import { CheckEmailPage } from './modules/CheckEmailPage';
 import { AuthProvider } from './shared/contexts/AuthContext';
 import { RequireGuest } from './modules/RequireGuest';
 import { ActivationPage } from './modules/ActivationPage';
+import { NewEmailConfirmation } from './modules/NewEmailConfirmation';
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
@@ -21,6 +22,11 @@ createRoot(document.getElementById('root')!).render(
         <Routes>
           <Route path="/" element={<App />}>
             <Route index element={<Navigate to={'profile'} replace />} />
+
+            <Route
+              path="new-email-confirmation/:token"
+              element={<NewEmailConfirmation />}
+            />
 
             <Route element={<RequireGuest />}>
               <Route path="login" element={<LoginPage />} />

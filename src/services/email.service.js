@@ -12,7 +12,7 @@ export const emailService = {
   },
 
   sendActivationEmailPending: (email, activationToken) => {
-    const link = `${process.env.SERVER_URL}/auth/new-email-confirmation/${activationToken}`;
+    const link = `${process.env.CLIENT_URL}/#/new-email-confirmation/${activationToken}`;
     const html = `
     <h1>Confirmation of a new email address</h1>
     <a href="${link}">${link}</a>
