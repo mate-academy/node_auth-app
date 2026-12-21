@@ -39,6 +39,7 @@ export class MailService {
       throw new InternalServerErrorException('Failed to send verification email');
     }
   }
+
   async sendPasswordResetEmail(email: string, token: string): Promise<void> {
     const resetUrl = new URL('/reset-password', this.frontendUrl);
 
@@ -60,6 +61,48 @@ export class MailService {
 
     if (error) {
       throw new InternalServerErrorException('Failed to send password reset email');
+    }
+  }
+
+  async sendEmailChangeConfirmation(email: string, token: string): Promise<void> {
+    const confirmationUrl = new URL('/confirm-email-change', this.frontendUrl);
+
+    confirmationUrl.searchParams.set('token', token);
+
+    const { error } = await this.resend.emails.send({
+      from: this.from,
+      to: email,
+      subject: 'Confirm your new email address',
+      text: [
+        'Use the link below to confirm your new email address:',
+        '',
+        confirmationUrl.toString(),
+        '',
+        'This link expires in 1 hour.',
+        'If you did not request this change, please ignore this email.',
+      ].join('\n'),
+    });
+
+    if (error) {
+      throw new InternalServerErrorException('Failed to send email change confirmation');
+    }
+  }
+
+  async sendEmailChangedNotification(email: string): Promise<void> {
+    const { error } = await this.resend.emails.send({
+      from: this.from,
+      to: email,
+      subject: 'Your account email address has changed',
+      text: [
+        'The email address associated with your account has changed.',
+        '',
+        'If you made this change, no further action is required.',
+        'If you did not make this change, please contact support immediately.',
+      ].join('\n'),
+    });
+
+    if (error) {
+      throw new InternalServerErrorException('Failed to send email change notification');
     }
   }
 }

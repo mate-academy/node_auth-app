@@ -23,6 +23,9 @@ import { OtpAuthenticationService } from './otp-authentication.service';
 import { MailService } from '../../mail/mail.service';
 import { EmailVerificationService } from './email-verification.service';
 import { PasswordResetService } from './password-reset.service';
+import { ChangePasswordDto } from './dto/change-password.dto/change-password.dto';
+import { EmailChangeService } from './email-change.service';
+import { ChangeEmailDto } from './dto/change-email.dto/change-email.dto';
 
 @Injectable()
 export class AuthenticationService {
@@ -37,6 +40,7 @@ export class AuthenticationService {
     private readonly mailService: MailService,
     private readonly emailVerificationService: EmailVerificationService,
     private readonly passwordResetService: PasswordResetService,
+    private readonly emailChangeService: EmailChangeService,
   ) {}
 
   async signUp(signUpDto: SignUpDto) {
@@ -215,6 +219,18 @@ export class AuthenticationService {
     await this.refreshTokenIdsStorage.invalidate(userId);
   }
 
+  async requestEmailChange(userId: string, dto: ChangeEmailDto): Promise<void> {
+    const { token, newEmail } = await this.emailChangeService.requestChange(userId, dto);
+
+    await this.mailService.sendEmailChangeConfirmation(newEmail, token);
+  }
+
+  async confirmEmailChange(token: string): Promise<void> {
+    const { oldEmail } = await this.emailChangeService.confirmChange(token);
+
+    await this.mailService.sendEmailChangedNotification(oldEmail);
+  }
+
   async forgotPassword(email: string): Promise<void> {
     const user = await this.prisma.user.findUnique({
       where: { email },
@@ -242,6 +258,57 @@ export class AuthenticationService {
     const token = await this.passwordResetService.createToken(user.id);
 
     await this.mailService.sendPasswordResetEmail(user.email, token);
+  }
+
+  async changePassword(userId: string, dto: ChangePasswordDto): Promise<void> {
+    if (dto.newPassword !== dto.passwordConfirmation) {
+      throw new BadRequestException('Passwords do not match');
+    }
+
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: { passwordHash: true },
+    });
+
+    if (!user || !user.passwordHash) {
+      throw new BadRequestException('Password change is unavailable');
+    }
+
+    const passwordMatches = await this.hashingService.compare(dto.currentPassword, user.passwordHash);
+
+    if (!passwordMatches) {
+      throw new BadRequestException('Current password is incorrect');
+    }
+
+    if (dto.currentPassword === dto.newPassword) {
+      throw new BadRequestException('New password must differ from the current password');
+    }
+
+    const passwordHash = await this.hashingService.hash(dto.newPassword);
+
+    await this.prisma.$transaction(async (tx) => {
+      const updated = await tx.user.updateMany({
+        where: {
+          id: userId,
+          passwordHash: user.passwordHash,
+        },
+        data: { passwordHash },
+      });
+
+      if (updated.count !== 1) {
+        throw new BadRequestException('Password has changed. Please try again');
+      }
+
+      await tx.passwordResetToken.updateMany({
+        where: {
+          userId,
+          usedAt: null,
+        },
+        data: { usedAt: new Date() },
+      });
+    });
+
+    await this.refreshTokenIdsStorage.invalidate(userId);
   }
 
   private signToken<T>(userId: string, expiresIn: number, payload?: T) {

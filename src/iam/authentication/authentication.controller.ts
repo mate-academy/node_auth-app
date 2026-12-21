@@ -1,4 +1,4 @@
-import { Body, Controller, HttpCode, HttpStatus, Post, Res } from '@nestjs/common';
+import { Body, Controller, HttpCode, HttpStatus, Patch, Post, Res } from '@nestjs/common';
 import { AuthenticationService } from './authentication.service';
 import { SignUpDto } from './dto/sign-up.dto/sign-up.dto';
 import { SignInDto } from './dto/sign-in.dto/sign-in.dto';
@@ -16,6 +16,9 @@ import { ResendVerificationDto } from './dto/resend-verification.dto/resend-veri
 import { ForgotPasswordDto } from './dto/forgot-password.dto/forgot-password.dto';
 import { ResetPasswordDto } from './dto/reset-password.dto/reset-password.dto';
 import { PasswordResetService } from './password-reset.service';
+import { ChangePasswordDto } from './dto/change-password.dto/change-password.dto';
+import { ChangeEmailDto } from './dto/change-email.dto/change-email.dto';
+import { ConfirmEmailChangeDto } from './dto/confirm-email-change.dto/confirm-email-change.dto';
 
 @Auth(AuthType.None)
 @Controller('authentication')
@@ -54,6 +57,7 @@ export class AuthenticationController {
     response.type('png');
     toFileStream(response, uri);
   }
+
   @Auth(AuthType.None)
   @HttpCode(HttpStatus.OK)
   @Post('verify-email')
@@ -64,6 +68,7 @@ export class AuthenticationController {
       message: 'Email confirmed successfully',
     };
   }
+
   @Auth(AuthType.None)
   @HttpCode(HttpStatus.OK)
   @Post('resend-verification')
@@ -101,6 +106,35 @@ export class AuthenticationController {
 
     return {
       message: 'Password reset successfully. Please sign in',
+    };
+  }
+
+  @Auth(AuthType.Bearer)
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @Patch('change-password')
+  async changePassword(@ActiveUser() activeUser: ActiveUserData, @Body() dto: ChangePasswordDto): Promise<void> {
+    await this.authService.changePassword(activeUser.sub, dto);
+  }
+
+  @Auth(AuthType.Bearer)
+  @HttpCode(HttpStatus.OK)
+  @Post('change-email')
+  async requestEmailChange(@ActiveUser() activeUser: ActiveUserData, @Body() dto: ChangeEmailDto) {
+    await this.authService.requestEmailChange(activeUser.sub, dto);
+
+    return {
+      message: 'A confirmation email has been sent to your new email address',
+    };
+  }
+
+  @Auth(AuthType.None)
+  @HttpCode(HttpStatus.OK)
+  @Post('confirm-email-change')
+  async confirmEmailChange(@Body() dto: ConfirmEmailChangeDto) {
+    await this.authService.confirmEmailChange(dto.token);
+
+    return {
+      message: 'Email changed successfully. Please sign in with your new email',
     };
   }
 }

@@ -20,6 +20,7 @@ import { EmailDomainPolicyHandler, PolicyHandlerStorage } from './authorization/
 import jwtConfig from './config/jwt.config';
 import { Argon2Service, HashingService } from './hashing';
 import { PasswordResetService } from './authentication/password-reset.service';
+import { EmailChangeService } from './authentication/email-change.service';
 
 export const REQUEST_USER_KEY = 'user';
 
@@ -32,6 +33,7 @@ export const REQUEST_USER_KEY = 'user';
       useClass: Argon2Service,
     },
     MailService,
+    EmailChangeService,
     PasswordResetService,
     EmailVerificationService,
     AuthenticationService,
