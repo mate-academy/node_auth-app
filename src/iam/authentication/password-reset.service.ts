@@ -78,6 +78,14 @@ export class PasswordResetService {
         },
         data: { usedAt: now },
       });
+
+      await tx.emailChangeToken.updateMany({
+        where: {
+          userId: resetToken.userId,
+          usedAt: null,
+        },
+        data: { usedAt: now },
+      });
     });
 
     await this.refreshTokenIdsStorage.invalidate(resetToken.userId);

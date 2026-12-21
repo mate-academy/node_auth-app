@@ -265,22 +265,6 @@ export class OtpAuthenticationService implements OnModuleInit {
   }
 
   private async runManagedAttempt<T>(scope: AttemptScope, userId: string, action: () => Promise<T>): Promise<T> {
-    await this.authAttempts.assertAllowed(scope, userId);
-
-    let result: T;
-
-    try {
-      result = await action();
-    } catch (error) {
-      if (error instanceof BadRequestException) {
-        await this.authAttempts.recordFailure(scope, userId);
-      }
-
-      throw error;
-    }
-
-    await this.authAttempts.reset(scope, userId);
-
-    return result;
+    return this.authAttempts.run(scope, userId, action);
   }
 }

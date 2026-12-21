@@ -1,18 +1,45 @@
 import { HttpException, HttpStatus, Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { RedisService } from '../../redis/redis.service';
 
 export type AttemptScope = 'sign-in' | 'tfa-login' | 'tfa-setup' | 'tfa-confirm' | 'tfa-disable';
 
-const RECORD_FAILURE_SCRIPT = `
-  local attempts = redis.call('INCR', KEYS[1])
-
-  if attempts == 1 then
-    redis.call('PEXPIRE', KEYS[1], ARGV[1])
+const ACQUIRE_SCRIPT = `
+  if redis.call('EXISTS', KEYS[1]) == 0 then
+    redis.call('HSET', KEYS[1], 'window', ARGV[1], 'count', 0)
+    redis.call('PEXPIRE', KEYS[1], ARGV[2])
   end
 
-  return attempts
+  local count = tonumber(redis.call('HGET', KEYS[1], 'count'))
+
+  if count >= tonumber(ARGV[3]) then
+    return ''
+  end
+
+  redis.call('HINCRBY', KEYS[1], 'count', 1)
+
+  return redis.call('HGET', KEYS[1], 'window')
+`;
+
+const RELEASE_SCRIPT = `
+  if redis.call('HGET', KEYS[1], 'window') ~= ARGV[1] then
+    return 0
+  end
+
+  local count = tonumber(redis.call('HGET', KEYS[1], 'count'))
+
+  if count == nil or count <= 0 then
+    return 0
+  end
+
+  local remaining = redis.call('HINCRBY', KEYS[1], 'count', -1)
+
+  if remaining == 0 then
+    redis.call('DEL', KEYS[1])
+  end
+
+  return 1
 `;
 
 @Injectable()
@@ -29,25 +56,56 @@ export class AuthAttemptsService {
     this.failureWindowMs = configService.getOrThrow<number>('AUTH_FAILURE_WINDOW_MS');
   }
 
-  async assertAllowed(scope: AttemptScope, identifier: string): Promise<void> {
-    const stored = await this.redis.client.get(this.getKey(scope, identifier));
+  async run<T>(scope: AttemptScope, identifier: string, action: () => Promise<T>): Promise<T> {
+    const key = this.getKey(scope, identifier);
 
-    if (stored !== null && Number(stored) >= this.failureLimit) {
+    const windowId = await this.redis.client.eval(
+      ACQUIRE_SCRIPT,
+      1,
+      key,
+      randomUUID(),
+      this.failureWindowMs,
+      this.failureLimit,
+    );
+
+    if (typeof windowId !== 'string' || windowId === '') {
       throw new HttpException('Too many failed attempts. Please try again later', HttpStatus.TOO_MANY_REQUESTS);
     }
+
+    let result: T;
+
+    try {
+      result = await action();
+    } catch (error) {
+      if (!this.isRejectedAttempt(error)) {
+        await this.release(key, windowId);
+      }
+
+      throw error;
+    }
+
+    await this.release(key, windowId);
+
+    return result;
   }
 
-  async recordFailure(scope: AttemptScope, identifier: string): Promise<void> {
-    await this.redis.client.eval(RECORD_FAILURE_SCRIPT, 1, this.getKey(scope, identifier), this.failureWindowMs);
+  private isRejectedAttempt(error: unknown): boolean {
+    if (!(error instanceof HttpException)) {
+      return false;
+    }
+
+    const status = error.getStatus();
+
+    return status === HttpStatus.BAD_REQUEST || status === HttpStatus.UNAUTHORIZED;
   }
 
-  async reset(scope: AttemptScope, identifier: string): Promise<void> {
-    await this.redis.client.del(this.getKey(scope, identifier));
+  private async release(key: string, windowId: string): Promise<void> {
+    await this.redis.client.eval(RELEASE_SCRIPT, 1, key, windowId);
   }
 
   private getKey(scope: AttemptScope, identifier: string): string {
     const identifierHash = createHash('sha256').update(identifier).digest('hex');
 
-    return `auth-attempts:${scope}:${identifierHash}`;
+    return `auth-attempts:v2:${scope}:${identifierHash}`;
   }
 }

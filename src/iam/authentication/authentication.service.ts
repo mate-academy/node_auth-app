@@ -106,23 +106,21 @@ export class AuthenticationService {
 
     const identifier = user ? `user:${user.id}` : email ? `email:${email}` : `phone:${phone}`;
 
-    await this.authAttempts.assertAllowed('sign-in', identifier);
+    await this.authAttempts.run('sign-in', identifier, async () => {
+      if (!user || !user.passwordHash) {
+        throw new UnauthorizedException('Invalid credentials');
+      }
 
-    if (!user || !user.passwordHash) {
-      await this.authAttempts.recordFailure('sign-in', identifier);
+      const passwordMatches = await this.hashingService.compare(signInDto.password, user.passwordHash);
 
+      if (!passwordMatches) {
+        throw new UnauthorizedException('Invalid credentials');
+      }
+    });
+
+    if (!user) {
       throw new UnauthorizedException('Invalid credentials');
     }
-
-    const passwordMatches = await this.hashingService.compare(signInDto.password, user.passwordHash);
-
-    if (!passwordMatches) {
-      await this.authAttempts.recordFailure('sign-in', identifier);
-
-      throw new UnauthorizedException('Invalid credentials');
-    }
-
-    await this.authAttempts.reset('sign-in', identifier);
 
     if (user.email && !user.emailVerifiedAt) {
       throw new ForbiddenException('Please verify your email address before signing in');
@@ -138,8 +136,6 @@ export class AuthenticationService {
       return;
     }
 
-    await this.authAttempts.assertAllowed('tfa-login', user.id);
-
     if (!user.tfaSecret) {
       throw new UnauthorizedException('Two-factor authentication is unavailable');
     }
@@ -148,15 +144,15 @@ export class AuthenticationService {
       throw new UnauthorizedException('Two-factor authentication code is required');
     }
 
-    const isValid = await this.otpAuthService.verifyUserCode(user.id, code, user.tfaSecret);
+    const encryptedSecret = user.tfaSecret;
 
-    if (!isValid) {
-      await this.authAttempts.recordFailure('tfa-login', user.id);
+    await this.authAttempts.run('tfa-login', user.id, async () => {
+      const isValid = await this.otpAuthService.verifyUserCode(user.id, code, encryptedSecret);
 
-      throw new UnauthorizedException('Invalid 2FA code');
-    }
-
-    await this.authAttempts.reset('tfa-login', user.id);
+      if (!isValid) {
+        throw new UnauthorizedException('Invalid 2FA code');
+      }
+    });
   }
 
   async generateTokens(user: User, previousRefreshTokenId?: string) {
@@ -346,7 +342,21 @@ export class AuthenticationService {
         },
         data: { usedAt: new Date() },
       });
+
+      await tx.emailChangeToken.updateMany({
+        where: {
+          userId,
+          usedAt: null,
+        },
+        data: { usedAt: new Date() },
+      });
     });
+
+    await this.refreshTokenIdsStorage.invalidate(userId);
+  }
+
+  async confirmTfa(userId: string, code: string): Promise<void> {
+    await this.otpAuthService.confirmSetup(userId, code);
 
     await this.refreshTokenIdsStorage.invalidate(userId);
   }

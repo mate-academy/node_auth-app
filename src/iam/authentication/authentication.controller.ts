@@ -72,7 +72,7 @@ export class AuthenticationController {
   @HttpCode(HttpStatus.NO_CONTENT)
   @Post('2fa/confirm')
   async confirmTfa(@ActiveUser() activeUser: ActiveUserData, @Body() dto: ConfirmTfaDto): Promise<void> {
-    await this.otpAuthService.confirmSetup(activeUser.sub, dto.code);
+    await this.authService.confirmTfa(activeUser.sub, dto.code);
   }
 
   @Auth(AuthType.Bearer)
