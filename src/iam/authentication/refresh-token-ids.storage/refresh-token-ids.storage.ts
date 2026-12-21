@@ -1,13 +1,30 @@
-import { Injectable } from '@nestjs/common';
+import { ConflictException, Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+
 import { RedisService } from '../../../redis/redis.service';
 
 export class InvalidatedRefreshTokenError extends Error {}
 
-const ROTATE_REFRESH_TOKEN_SCRIPT = `
-  local currentId = redis.call('GET', KEYS[1])
+const INSERT_SCRIPT = `
+  local current = redis.call('GET', KEYS[1])
 
-  if currentId ~= ARGV[1] then
+  if current then
+    local currentVersion = string.match(current, '^(%d+):')
+
+    if currentVersion and tonumber(currentVersion) > tonumber(ARGV[1]) then
+      return 0
+    end
+  end
+
+  redis.call('SET', KEYS[1], ARGV[2], 'EX', ARGV[3])
+
+  return 1
+`;
+
+const ROTATE_SCRIPT = `
+  local current = redis.call('GET', KEYS[1])
+
+  if current ~= ARGV[1] then
     return 0
   end
 
@@ -27,31 +44,32 @@ export class RefreshTokenIdsStorage {
     this.refreshTokenTtl = configService.getOrThrow<number>('JWT_REFRESH_TOKEN_TTL');
   }
 
-  async insert(userId: string, tokenId: string): Promise<void> {
-    await this.redis.client.set(this.getKey(userId), tokenId, 'EX', this.refreshTokenTtl);
-  }
+  async insert(userId: string, tokenId: string, authVersion: number): Promise<void> {
+    const inserted = await this.redis.client.eval(
+      INSERT_SCRIPT,
+      1,
+      this.getKey(userId),
+      authVersion,
+      this.getValue(authVersion, tokenId),
+      this.refreshTokenTtl,
+    );
 
-  async validate(userId: string, tokenId: string): Promise<boolean> {
-    const storedId = await this.redis.client.get(this.getKey(userId));
-
-    if (storedId !== tokenId) {
-      throw new InvalidatedRefreshTokenError();
+    if (inserted !== 1) {
+      throw new ConflictException('Account settings have changed. Please sign in again');
     }
-
-    return true;
   }
 
   async invalidate(userId: string): Promise<void> {
     await this.redis.client.del(this.getKey(userId));
   }
 
-  async rotate(userId: string, expectedTokenId: string, newTokenId: string): Promise<void> {
+  async rotate(userId: string, expectedTokenId: string, newTokenId: string, authVersion: number): Promise<void> {
     const rotated = await this.redis.client.eval(
-      ROTATE_REFRESH_TOKEN_SCRIPT,
+      ROTATE_SCRIPT,
       1,
       this.getKey(userId),
-      expectedTokenId,
-      newTokenId,
+      this.getValue(authVersion, expectedTokenId),
+      this.getValue(authVersion, newTokenId),
       this.refreshTokenTtl,
     );
 
@@ -62,5 +80,9 @@ export class RefreshTokenIdsStorage {
 
   private getKey(userId: string): string {
     return `user-${userId}`;
+  }
+
+  private getValue(authVersion: number, tokenId: string): string {
+    return `${authVersion}:${tokenId}`;
   }
 }

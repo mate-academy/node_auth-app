@@ -23,6 +23,7 @@ model User {
   tfaSecret           String?   @map("tfa_secret")
   pendingTfaSecret    String?   @map("pending_tfa_secret")
   pendingTfaExpiresAt DateTime? @map("pending_tfa_expires_at")
+  authVersion         Int       @default(0) @map("auth_version")
   emailVerifiedAt     DateTime? @map("email_verified_at")
   phoneVerifiedAt     DateTime? @map("phone_verified_at")
   createdAt           DateTime  @default(now()) @map("created_at")

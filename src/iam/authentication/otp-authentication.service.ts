@@ -1,4 +1,4 @@
-import { BadRequestException, ConflictException, Injectable, NotFoundException, OnModuleInit } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { generateSecret, generateURI, verify } from 'otplib';
 
@@ -10,7 +10,7 @@ import { TfaSecretEncryptionService } from './tfa-secret-encryption.service';
 const TFA_SETUP_TTL_MS = 10 * 60 * 1000;
 
 @Injectable()
-export class OtpAuthenticationService implements OnModuleInit {
+export class OtpAuthenticationService {
   constructor(
     private readonly configService: ConfigService,
     private readonly prisma: PrismaService,
@@ -18,45 +18,6 @@ export class OtpAuthenticationService implements OnModuleInit {
     private readonly secretEncryption: TfaSecretEncryptionService,
     private readonly authAttempts: AuthAttemptsService,
   ) {}
-
-  async onModuleInit(): Promise<void> {
-    const users = await this.prisma.user.findMany({
-      where: {
-        tfaSecret: { not: null },
-      },
-      select: {
-        id: true,
-        tfaSecret: true,
-      },
-    });
-
-    for (const user of users) {
-      const secret = user.tfaSecret;
-
-      if (!secret) {
-        continue;
-      }
-
-      if (secret.startsWith('v1:')) {
-        this.secretEncryption.decrypt(secret, user.id);
-        continue;
-      }
-
-      if (!/^[A-Z2-7]+$/.test(secret)) {
-        throw new Error('Legacy TFA secret has an unexpected format');
-      }
-
-      await this.prisma.user.updateMany({
-        where: {
-          id: user.id,
-          tfaSecret: secret,
-        },
-        data: {
-          tfaSecret: this.secretEncryption.encrypt(secret, user.id),
-        },
-      });
-    }
-  }
 
   generateSecret(accountLabel: string) {
     const secret = generateSecret();
@@ -200,6 +161,7 @@ export class OtpAuthenticationService implements OnModuleInit {
       data: {
         tfaSecret: user.pendingTfaSecret,
         isTfaEnabled: true,
+        authVersion: { increment: 1 },
         pendingTfaSecret: null,
         pendingTfaExpiresAt: null,
       },
@@ -254,6 +216,7 @@ export class OtpAuthenticationService implements OnModuleInit {
       data: {
         isTfaEnabled: false,
         tfaSecret: null,
+        authVersion: { increment: 1 },
         pendingTfaSecret: null,
         pendingTfaExpiresAt: null,
       },

@@ -14,7 +14,8 @@
     "format:check": "prettier --ignore-path .prettierignore --check \"src/**/*.{js,ts}\"",
     "test:only": "mate-scripts test",
     "update": "mate-scripts update",
-    "test": "npm run lint && npm run test:only"
+    "test": "npm run lint && npm run test:only",
+    "migrate:tfa-secrets": "ts-node scripts/migrate-tfa-secrets.ts"
   },
   "author": "Mate academy",
   "license": "GPL-3.0",

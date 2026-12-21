@@ -164,6 +164,7 @@ export class AuthenticationService {
 
     const accessPayload: Omit<AccessTokenPayload, 'sub'> = {
       tokenUse: 'access',
+      authVersion: user.authVersion,
       email: user.email,
       phone: user.phone,
       role: user.role,
@@ -172,6 +173,7 @@ export class AuthenticationService {
 
     const refreshPayload: Omit<RefreshTokenPayload, 'sub'> = {
       tokenUse: 'refresh',
+      authVersion: user.authVersion,
       refreshTokenId,
     };
 
@@ -181,9 +183,9 @@ export class AuthenticationService {
     ]);
 
     if (previousRefreshTokenId !== undefined) {
-      await this.refreshTokenIdsStorage.rotate(user.id, previousRefreshTokenId, refreshTokenId);
+      await this.refreshTokenIdsStorage.rotate(user.id, previousRefreshTokenId, refreshTokenId, user.authVersion);
     } else {
-      await this.refreshTokenIdsStorage.insert(user.id, refreshTokenId);
+      await this.refreshTokenIdsStorage.insert(user.id, refreshTokenId, user.authVersion);
     }
 
     return {
@@ -207,6 +209,10 @@ export class AuthenticationService {
       const user = await this.prisma.user.findUniqueOrThrow({
         where: { id: payload.sub },
       });
+
+      if (user.authVersion !== payload.authVersion) {
+        throw new UnauthorizedException('Session has been revoked');
+      }
 
       return await this.generateTokens(user, payload.refreshTokenId);
     } catch (error) {
@@ -326,6 +332,7 @@ export class AuthenticationService {
         },
         data: {
           passwordHash,
+          authVersion: { increment: 1 },
           pendingTfaSecret: null,
           pendingTfaExpiresAt: null,
         },
@@ -351,16 +358,15 @@ export class AuthenticationService {
         data: { usedAt: new Date() },
       });
     });
-
-    await this.refreshTokenIdsStorage.invalidate(userId);
   }
 
   async confirmTfa(userId: string, code: string): Promise<void> {
     await this.otpAuthService.confirmSetup(userId, code);
-
-    await this.refreshTokenIdsStorage.invalidate(userId);
   }
 
+  async disableTfa(userId: string, currentPassword: string, code: string): Promise<void> {
+    await this.otpAuthService.disable(userId, currentPassword, code);
+  }
   private signToken<T>(userId: string, expiresIn: number, payload?: T) {
     return this.jwtService.signAsync(
       {
@@ -374,11 +380,5 @@ export class AuthenticationService {
         expiresIn,
       },
     );
-  }
-
-  async disableTfa(userId: string, currentPassword: string, code: string): Promise<void> {
-    await this.otpAuthService.disable(userId, currentPassword, code);
-
-    await this.refreshTokenIdsStorage.invalidate(userId);
   }
 }

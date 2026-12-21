@@ -4,7 +4,6 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { HashingService } from '../hashing';
 import { ChangeEmailDto } from './dto/change-email.dto/change-email.dto';
 import { Prisma } from '../../../generated/prisma/client';
-import { RefreshTokenIdsStorage } from './refresh-token-ids.storage';
 
 const TOKEN_TTL_MS = 60 * 60 * 1000;
 
@@ -13,7 +12,6 @@ export class EmailChangeService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly hashingService: HashingService,
-    private readonly refreshTokenIdsStorage: RefreshTokenIdsStorage,
   ) {}
 
   async requestChange(userId: string, dto: ChangeEmailDto) {
@@ -115,6 +113,7 @@ export class EmailChangeService {
           data: {
             email: emailChangeToken.newEmail,
             emailVerifiedAt: now,
+            authVersion: { increment: 1 },
           },
         });
 
@@ -159,8 +158,6 @@ export class EmailChangeService {
 
         throw error;
       });
-
-    await this.refreshTokenIdsStorage.invalidate(result.userId);
 
     return result;
   }

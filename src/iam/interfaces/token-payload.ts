@@ -3,12 +3,14 @@ import { ActiveUserData } from './active-user-data.interface';
 
 export interface AccessTokenPayload extends ActiveUserData {
   tokenUse: 'access';
+  authVersion: number;
 }
 
 export interface RefreshTokenPayload {
   sub: string;
   tokenUse: 'refresh';
   refreshTokenId: string;
+  authVersion: number;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -23,6 +25,10 @@ function isNullableString(value: unknown): value is string | null {
   return value === null || typeof value === 'string';
 }
 
+function isAuthVersion(value: unknown): value is number {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
+}
+
 export function isAccessTokenPayload(value: unknown): value is AccessTokenPayload {
   if (!isRecord(value)) {
     return false;
@@ -31,6 +37,7 @@ export function isAccessTokenPayload(value: unknown): value is AccessTokenPayloa
   return (
     value.tokenUse === 'access' &&
     isUuid(value.sub) &&
+    isAuthVersion(value.authVersion) &&
     isNullableString(value.email) &&
     isNullableString(value.phone) &&
     Object.values(Role).some((role) => role === value.role) &&
@@ -40,5 +47,11 @@ export function isAccessTokenPayload(value: unknown): value is AccessTokenPayloa
 }
 
 export function isRefreshTokenPayload(value: unknown): value is RefreshTokenPayload {
-  return isRecord(value) && value.tokenUse === 'refresh' && isUuid(value.sub) && isUuid(value.refreshTokenId);
+  return (
+    isRecord(value) &&
+    value.tokenUse === 'refresh' &&
+    isUuid(value.sub) &&
+    isUuid(value.refreshTokenId) &&
+    isAuthVersion(value.authVersion)
+  );
 }

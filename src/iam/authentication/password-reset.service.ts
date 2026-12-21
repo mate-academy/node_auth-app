@@ -2,7 +2,6 @@ import { BadRequestException, Injectable } from '@nestjs/common';
 import { createHash, randomBytes } from 'node:crypto';
 import { PrismaService } from '../../prisma/prisma.service';
 import { HashingService } from '../hashing';
-import { RefreshTokenIdsStorage } from './refresh-token-ids.storage';
 import { ResetPasswordDto } from './dto/reset-password.dto/reset-password.dto';
 
 const TOKEN_TTL_MS = 60 * 60 * 1000;
@@ -12,7 +11,6 @@ export class PasswordResetService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly hashingService: HashingService,
-    private readonly refreshTokenIdsStorage: RefreshTokenIdsStorage,
   ) {}
 
   async createToken(userId: string): Promise<string> {
@@ -66,6 +64,7 @@ export class PasswordResetService {
         where: { id: resetToken.userId },
         data: {
           passwordHash,
+          authVersion: { increment: 1 },
           pendingTfaSecret: null,
           pendingTfaExpiresAt: null,
         },
@@ -87,8 +86,6 @@ export class PasswordResetService {
         data: { usedAt: now },
       });
     });
-
-    await this.refreshTokenIdsStorage.invalidate(resetToken.userId);
   }
 
   private hashToken(token: string): string {
