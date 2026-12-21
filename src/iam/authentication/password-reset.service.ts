@@ -64,7 +64,11 @@ export class PasswordResetService {
 
       await tx.user.update({
         where: { id: resetToken.userId },
-        data: { passwordHash },
+        data: {
+          passwordHash,
+          pendingTfaSecret: null,
+          pendingTfaExpiresAt: null,
+        },
       });
 
       await tx.passwordResetToken.updateMany({

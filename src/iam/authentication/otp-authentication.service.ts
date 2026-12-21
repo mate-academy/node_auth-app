@@ -4,7 +4,7 @@ import { generateSecret, generateURI, verify } from 'otplib';
 
 import { PrismaService } from '../../prisma/prisma.service';
 import { HashingService } from '../hashing';
-import { AuthAttemptsService } from './auth-attempts.service';
+import { AuthAttemptsService, type AttemptScope } from './auth-attempts.service';
 import { TfaSecretEncryptionService } from './tfa-secret-encryption.service';
 
 const TFA_SETUP_TTL_MS = 10 * 60 * 1000;
@@ -87,15 +87,17 @@ export class OtpAuthenticationService implements OnModuleInit {
   }
 
   async prepareSetup(userId: string, currentPassword: string, tfaCode?: string) {
-    return this.runManagedAttempt(userId, () => this.performPrepareSetup(userId, currentPassword, tfaCode));
+    return this.runManagedAttempt('tfa-setup', userId, () =>
+      this.performPrepareSetup(userId, currentPassword, tfaCode),
+    );
   }
 
   async confirmSetup(userId: string, code: string): Promise<void> {
-    await this.runManagedAttempt(userId, () => this.performConfirmSetup(userId, code));
+    await this.runManagedAttempt('tfa-confirm', userId, () => this.performConfirmSetup(userId, code));
   }
 
   async disable(userId: string, currentPassword: string, code: string): Promise<void> {
-    await this.runManagedAttempt(userId, () => this.performDisable(userId, currentPassword, code));
+    await this.runManagedAttempt('tfa-disable', userId, () => this.performDisable(userId, currentPassword, code));
   }
 
   private async performPrepareSetup(userId: string, currentPassword: string, tfaCode?: string) {
@@ -262,8 +264,8 @@ export class OtpAuthenticationService implements OnModuleInit {
     }
   }
 
-  private async runManagedAttempt<T>(userId: string, action: () => Promise<T>): Promise<T> {
-    await this.authAttempts.assertAllowed('tfa-manage', userId);
+  private async runManagedAttempt<T>(scope: AttemptScope, userId: string, action: () => Promise<T>): Promise<T> {
+    await this.authAttempts.assertAllowed(scope, userId);
 
     let result: T;
 
@@ -271,13 +273,13 @@ export class OtpAuthenticationService implements OnModuleInit {
       result = await action();
     } catch (error) {
       if (error instanceof BadRequestException) {
-        await this.authAttempts.recordFailure('tfa-manage', userId);
+        await this.authAttempts.recordFailure(scope, userId);
       }
 
       throw error;
     }
 
-    await this.authAttempts.reset('tfa-manage', userId);
+    await this.authAttempts.reset(scope, userId);
 
     return result;
   }

@@ -128,27 +128,35 @@ export class AuthenticationService {
       throw new ForbiddenException('Please verify your email address before signing in');
     }
 
-    if (user.isTfaEnabled) {
-      await this.authAttempts.assertAllowed('tfa-login', user.id);
-
-      if (!signInDto.tfaCode || !user.tfaSecret) {
-        await this.authAttempts.recordFailure('tfa-login', user.id);
-
-        throw new UnauthorizedException('Invalid 2FA code');
-      }
-
-      const isValid = await this.otpAuthService.verifyUserCode(user.id, signInDto.tfaCode, user.tfaSecret);
-
-      if (!isValid) {
-        await this.authAttempts.recordFailure('tfa-login', user.id);
-
-        throw new UnauthorizedException('Invalid 2FA code');
-      }
-
-      await this.authAttempts.reset('tfa-login', user.id);
-    }
+    await this.verifySignInTfa(user, signInDto.tfaCode);
 
     return this.generateTokens(user);
+  }
+
+  async verifySignInTfa(user: Pick<User, 'id' | 'isTfaEnabled' | 'tfaSecret'>, code?: string): Promise<void> {
+    if (!user.isTfaEnabled) {
+      return;
+    }
+
+    await this.authAttempts.assertAllowed('tfa-login', user.id);
+
+    if (!user.tfaSecret) {
+      throw new UnauthorizedException('Two-factor authentication is unavailable');
+    }
+
+    if (!code) {
+      throw new UnauthorizedException('Two-factor authentication code is required');
+    }
+
+    const isValid = await this.otpAuthService.verifyUserCode(user.id, code, user.tfaSecret);
+
+    if (!isValid) {
+      await this.authAttempts.recordFailure('tfa-login', user.id);
+
+      throw new UnauthorizedException('Invalid 2FA code');
+    }
+
+    await this.authAttempts.reset('tfa-login', user.id);
   }
 
   async generateTokens(user: User, previousRefreshTokenId?: string) {
@@ -320,7 +328,11 @@ export class AuthenticationService {
           id: userId,
           passwordHash: user.passwordHash,
         },
-        data: { passwordHash },
+        data: {
+          passwordHash,
+          pendingTfaSecret: null,
+          pendingTfaExpiresAt: null,
+        },
       });
 
       if (updated.count !== 1) {

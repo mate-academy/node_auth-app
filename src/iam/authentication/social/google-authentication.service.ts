@@ -1,6 +1,7 @@
 import { ConflictException, Injectable, OnModuleInit, UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { OAuth2Client, type TokenPayload } from 'google-auth-library';
+
 import { Prisma } from '../../../../generated/prisma/client';
 import { PrismaService } from '../../../prisma/prisma.service';
 import { AuthenticationService } from '../authentication.service';
@@ -8,6 +9,7 @@ import { AuthenticationService } from '../authentication.service';
 @Injectable()
 export class GoogleAuthenticationService implements OnModuleInit {
   private oauthClient: OAuth2Client;
+
   private clientId: string;
 
   constructor(
@@ -16,13 +18,13 @@ export class GoogleAuthenticationService implements OnModuleInit {
     private readonly prisma: PrismaService,
   ) {}
 
-  onModuleInit() {
+  onModuleInit(): void {
     this.clientId = this.configService.getOrThrow<string>('GOOGLE_CLIENT_ID');
 
     this.oauthClient = new OAuth2Client(this.clientId);
   }
 
-  async authenticate(token: string) {
+  async authenticate(token: string, tfaCode?: string) {
     let payload: TokenPayload | undefined;
 
     try {
@@ -48,25 +50,28 @@ export class GoogleAuthenticationService implements OnModuleInit {
     });
 
     if (user) {
+      await this.authService.verifySignInTfa(user, tfaCode);
+
       return this.authService.generateTokens(user);
     }
 
-    try {
-      const newUser = await this.prisma.user.create({
+    const newUser = await this.prisma.user
+      .create({
         data: {
+          name: payload.name?.trim().slice(0, 100) ?? '',
           email,
           googleId,
           emailVerifiedAt: new Date(),
         },
+      })
+      .catch((error: unknown) => {
+        if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
+          throw new ConflictException('Account already exists');
+        }
+
+        throw error;
       });
 
-      return this.authService.generateTokens(newUser);
-    } catch (error) {
-      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
-        throw new ConflictException('Account already exists');
-      }
-
-      throw error;
-    }
+    return this.authService.generateTokens(newUser);
   }
 }

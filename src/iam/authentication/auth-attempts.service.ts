@@ -3,7 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import { createHash } from 'node:crypto';
 import { RedisService } from '../../redis/redis.service';
 
-type AttemptScope = 'sign-in' | 'tfa-login' | 'tfa-manage';
+export type AttemptScope = 'sign-in' | 'tfa-login' | 'tfa-setup' | 'tfa-confirm' | 'tfa-disable';
 
 const RECORD_FAILURE_SCRIPT = `
   local attempts = redis.call('INCR', KEYS[1])
