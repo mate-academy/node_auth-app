@@ -1,5 +1,6 @@
 import { logout } from '../../api/api';
 import { useRequiredAuth } from '../../shared/contexts/AuthContext';
+import { ChangeNameForm } from './components/ChangeNameForm';
 import styles from './ProfilePage.module.scss';
 
 export const ProfilePage = () => {
@@ -31,6 +32,8 @@ export const ProfilePage = () => {
               <span className={styles.labelText}>Name</span>
               <span className={styles.labelText}>{name}</span>
             </div>
+
+            <ChangeNameForm />
 
             <div className={styles.inputContainer}>
               <span className={styles.labelText}>Email address</span>

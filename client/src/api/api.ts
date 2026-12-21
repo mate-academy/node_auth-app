@@ -115,3 +115,11 @@ export const activateUser = (activationToken: string) => {
 export const logout = () => {
   return request<null>('/auth/logout');
 };
+
+export const changeName = (newName: string, accessToken: string) => {
+  return request<UserAuthData['user']>('/users/me/name', {
+    method: 'PATCH',
+    data: { newUserName: newName },
+    accessToken,
+  });
+};
