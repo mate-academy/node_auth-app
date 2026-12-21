@@ -14,7 +14,6 @@ import { SignInDto } from './dto/sign-in.dto/sign-in.dto';
 import { ConfigType } from '@nestjs/config';
 import jwtConfig from '../config/jwt.config';
 import { JwtService } from '@nestjs/jwt';
-import { ActiveUserData } from '../interfaces';
 import { RefreshTokenDto } from './dto/refresh-token/refresh-token.dto';
 import { InvalidatedRefreshTokenError, RefreshTokenIdsStorage } from './refresh-token-ids.storage';
 import { randomUUID } from 'node:crypto';
@@ -27,6 +26,7 @@ import { ChangePasswordDto } from './dto/change-password.dto/change-password.dto
 import { EmailChangeService } from './email-change.service';
 import { ChangeEmailDto } from './dto/change-email.dto/change-email.dto';
 import { AuthAttemptsService } from './auth-attempts.service';
+import { AccessTokenPayload, RefreshTokenPayload, isRefreshTokenPayload } from '../interfaces/token-payload';
 
 @Injectable()
 export class AuthenticationService {
@@ -151,24 +151,36 @@ export class AuthenticationService {
     return this.generateTokens(user);
   }
 
-  async generateTokens(user: User) {
+  async generateTokens(user: User, previousRefreshTokenId?: string) {
     const refreshTokenId = randomUUID();
+
     const permissions = user.permissions.filter((permission): permission is PermissionType =>
       Object.values(Permission).some((value) => value === permission),
     );
+
+    const accessPayload: Omit<AccessTokenPayload, 'sub'> = {
+      tokenUse: 'access',
+      email: user.email,
+      phone: user.phone,
+      role: user.role,
+      permissions,
+    };
+
+    const refreshPayload: Omit<RefreshTokenPayload, 'sub'> = {
+      tokenUse: 'refresh',
+      refreshTokenId,
+    };
+
     const [accessToken, refreshToken] = await Promise.all([
-      this.signToken<Omit<ActiveUserData, 'sub'>>(user.id, this.jwtConfiguration.accessTokenTtl, {
-        email: user.email,
-        phone: user.phone,
-        role: user.role,
-        permissions,
-      }),
-      this.signToken(user.id, this.jwtConfiguration.refreshTokenTtl, {
-        refreshTokenId,
-      }),
+      this.signToken(user.id, this.jwtConfiguration.accessTokenTtl, accessPayload),
+      this.signToken(user.id, this.jwtConfiguration.refreshTokenTtl, refreshPayload),
     ]);
 
-    await this.refreshTokenIdsStorage.insert(user.id, refreshTokenId);
+    if (previousRefreshTokenId !== undefined) {
+      await this.refreshTokenIdsStorage.rotate(user.id, previousRefreshTokenId, refreshTokenId);
+    } else {
+      await this.refreshTokenIdsStorage.insert(user.id, refreshTokenId);
+    }
 
     return {
       accessToken,
@@ -178,31 +190,27 @@ export class AuthenticationService {
 
   async refreshTokens(refreshTokenDto: RefreshTokenDto) {
     try {
-      const { sub, refreshTokenId } = await this.jwtService.verifyAsync<
-        Pick<ActiveUserData, 'sub'> & { refreshTokenId: string }
-      >(refreshTokenDto.refreshToken, {
+      const payload = await this.jwtService.verifyAsync<Record<string, unknown>>(refreshTokenDto.refreshToken, {
         secret: this.jwtConfiguration.secret,
         audience: this.jwtConfiguration.audience,
         issuer: this.jwtConfiguration.issuer,
       });
+
+      if (!isRefreshTokenPayload(payload)) {
+        throw new UnauthorizedException('Invalid refresh token');
+      }
+
       const user = await this.prisma.user.findUniqueOrThrow({
-        where: { id: sub },
+        where: { id: payload.sub },
       });
 
-      const isValid = await this.refreshTokenIdsStorage.validate(user.id, refreshTokenId);
-
-      if (isValid) {
-        await this.refreshTokenIdsStorage.invalidate(user.id);
-      } else {
-        throw new Error('Refresh token is invalid');
-      }
-
-      return this.generateTokens(user);
-    } catch (err) {
-      if (err instanceof InvalidatedRefreshTokenError) {
+      return await this.generateTokens(user, payload.refreshTokenId);
+    } catch (error) {
+      if (error instanceof InvalidatedRefreshTokenError) {
         throw new UnauthorizedException('Access denied');
       }
-      throw new UnauthorizedException();
+
+      throw new UnauthorizedException('Invalid or expired refresh token');
     }
   }
 

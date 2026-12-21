@@ -4,6 +4,18 @@ import { RedisService } from '../../../redis/redis.service';
 
 export class InvalidatedRefreshTokenError extends Error {}
 
+const ROTATE_REFRESH_TOKEN_SCRIPT = `
+  local currentId = redis.call('GET', KEYS[1])
+
+  if currentId ~= ARGV[1] then
+    return 0
+  end
+
+  redis.call('SET', KEYS[1], ARGV[2], 'EX', ARGV[3])
+
+  return 1
+`;
+
 @Injectable()
 export class RefreshTokenIdsStorage {
   private readonly refreshTokenTtl: number;
@@ -31,6 +43,21 @@ export class RefreshTokenIdsStorage {
 
   async invalidate(userId: string): Promise<void> {
     await this.redis.client.del(this.getKey(userId));
+  }
+
+  async rotate(userId: string, expectedTokenId: string, newTokenId: string): Promise<void> {
+    const rotated = await this.redis.client.eval(
+      ROTATE_REFRESH_TOKEN_SCRIPT,
+      1,
+      this.getKey(userId),
+      expectedTokenId,
+      newTokenId,
+      this.refreshTokenTtl,
+    );
+
+    if (rotated !== 1) {
+      throw new InvalidatedRefreshTokenError();
+    }
   }
 
   private getKey(userId: string): string {
