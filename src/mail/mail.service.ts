@@ -39,4 +39,27 @@ export class MailService {
       throw new InternalServerErrorException('Failed to send verification email');
     }
   }
+  async sendPasswordResetEmail(email: string, token: string): Promise<void> {
+    const resetUrl = new URL('/reset-password', this.frontendUrl);
+
+    resetUrl.searchParams.set('token', token);
+
+    const { error } = await this.resend.emails.send({
+      from: this.from,
+      to: email,
+      subject: 'Reset your password',
+      text: [
+        'Use the link below to reset your password:',
+        '',
+        resetUrl.toString(),
+        '',
+        'This link expires in 1 hour.',
+        'If you did not request a password reset, please ignore this email.',
+      ].join('\n'),
+    });
+
+    if (error) {
+      throw new InternalServerErrorException('Failed to send password reset email');
+    }
+  }
 }

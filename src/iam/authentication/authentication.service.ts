@@ -22,6 +22,7 @@ import { Permission, PermissionType } from '../authorization/permission.type';
 import { OtpAuthenticationService } from './otp-authentication.service';
 import { MailService } from '../../mail/mail.service';
 import { EmailVerificationService } from './email-verification.service';
+import { PasswordResetService } from './password-reset.service';
 
 @Injectable()
 export class AuthenticationService {
@@ -35,6 +36,7 @@ export class AuthenticationService {
     private readonly otpAuthService: OtpAuthenticationService,
     private readonly mailService: MailService,
     private readonly emailVerificationService: EmailVerificationService,
+    private readonly passwordResetService: PasswordResetService,
   ) {}
 
   async signUp(signUpDto: SignUpDto) {
@@ -211,6 +213,35 @@ export class AuthenticationService {
 
   async signOut(userId: string): Promise<void> {
     await this.refreshTokenIdsStorage.invalidate(userId);
+  }
+
+  async forgotPassword(email: string): Promise<void> {
+    const user = await this.prisma.user.findUnique({
+      where: { email },
+      select: {
+        id: true,
+        email: true,
+        passwordHash: true,
+      },
+    });
+
+    if (!user || !user.email || !user.passwordHash) {
+      return;
+    }
+
+    const latestToken = await this.prisma.passwordResetToken.findFirst({
+      where: { userId: user.id },
+      orderBy: { createdAt: 'desc' },
+      select: { createdAt: true },
+    });
+
+    if (latestToken && Date.now() - latestToken.createdAt.getTime() < 60_000) {
+      return;
+    }
+
+    const token = await this.passwordResetService.createToken(user.id);
+
+    await this.mailService.sendPasswordResetEmail(user.email, token);
   }
 
   private signToken<T>(userId: string, expiresIn: number, payload?: T) {

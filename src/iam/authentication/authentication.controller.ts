@@ -13,6 +13,9 @@ import { toFileStream } from 'qrcode';
 import type { Response } from 'express';
 import { VerifyEmailDto } from './dto/verify-email.dto/verify-email.dto';
 import { ResendVerificationDto } from './dto/resend-verification.dto/resend-verification.dto';
+import { ForgotPasswordDto } from './dto/forgot-password.dto/forgot-password.dto';
+import { ResetPasswordDto } from './dto/reset-password.dto/reset-password.dto';
+import { PasswordResetService } from './password-reset.service';
 
 @Auth(AuthType.None)
 @Controller('authentication')
@@ -21,6 +24,7 @@ export class AuthenticationController {
     private readonly authService: AuthenticationService,
     private readonly otpAuthService: OtpAuthenticationService,
     private readonly emailVerificationService: EmailVerificationService,
+    private readonly passwordResetService: PasswordResetService,
   ) {}
 
   @Post('sign-up')
@@ -76,5 +80,27 @@ export class AuthenticationController {
   @Post('sign-out')
   async signOut(@ActiveUser() activeUser: ActiveUserData): Promise<void> {
     await this.authService.signOut(activeUser.sub);
+  }
+
+  @Auth(AuthType.None)
+  @HttpCode(HttpStatus.OK)
+  @Post('forgot-password')
+  async forgotPassword(@Body() dto: ForgotPasswordDto) {
+    await this.authService.forgotPassword(dto.email);
+
+    return {
+      message: 'If your account supports password reset, an email will be sent',
+    };
+  }
+
+  @Auth(AuthType.None)
+  @HttpCode(HttpStatus.OK)
+  @Post('reset-password')
+  async resetPassword(@Body() dto: ResetPasswordDto) {
+    await this.passwordResetService.resetPassword(dto);
+
+    return {
+      message: 'Password reset successfully. Please sign in',
+    };
   }
 }

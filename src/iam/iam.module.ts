@@ -19,6 +19,7 @@ import { PermissionsGuard, PoliciesGuard, RolesGuard } from './authorization/gua
 import { EmailDomainPolicyHandler, PolicyHandlerStorage } from './authorization/policies';
 import jwtConfig from './config/jwt.config';
 import { Argon2Service, HashingService } from './hashing';
+import { PasswordResetService } from './authentication/password-reset.service';
 
 export const REQUEST_USER_KEY = 'user';
 
@@ -31,6 +32,7 @@ export const REQUEST_USER_KEY = 'user';
       useClass: Argon2Service,
     },
     MailService,
+    PasswordResetService,
     EmailVerificationService,
     AuthenticationService,
     GoogleAuthenticationService,
