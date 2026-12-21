@@ -2,7 +2,7 @@ import { mailer } from '../utils/mailer.js';
 
 export const emailService = {
   sendActivationEmail: (email, activationToken) => {
-    const link = `${process.env.SERVER_URL}/auth/activation/${activationToken}`;
+    const link = `${process.env.CLIENT_URL}/#/activation/${activationToken}`;
     const html = `
     <h1>Account activation</h1>
     <a href="${link}">${link}</a>

@@ -12,6 +12,7 @@ import './styles/global.scss';
 import { CheckEmailPage } from './modules/CheckEmailPage';
 import { AuthProvider } from './shared/contexts/AuthContext';
 import { RequireGuest } from './modules/RequireGuest';
+import { ActivationPage } from './modules/ActivationPage';
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
@@ -25,6 +26,7 @@ createRoot(document.getElementById('root')!).render(
               <Route path="login" element={<LoginPage />} />
               <Route path="registration" element={<RegistrationPage />} />
               <Route path="check-email" element={<CheckEmailPage />} />
+              <Route path="activation/:token" element={<ActivationPage />} />
             </Route>
 
             <Route element={<RequireAuth />}>

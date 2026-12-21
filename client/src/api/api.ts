@@ -103,3 +103,7 @@ export const getUserData = (accessToken: string) => {
     accessToken,
   });
 };
+
+export const activateUser = (activationToken: string) => {
+  return request<UserAuthData>(`/auth/activation/${activationToken}`);
+};
