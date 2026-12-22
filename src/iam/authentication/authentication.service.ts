@@ -370,6 +370,23 @@ export class AuthenticationService {
     await this.otpAuthService.disable(userId, currentPassword, code);
   }
 
+  async verifyEmail(token: string) {
+    const user = await this.emailVerificationService.verifyEmail(token);
+
+    if (user.isTfaEnabled) {
+      return {
+        message: 'Email confirmed successfully. Please sign in with two-factor authentication',
+        requiresSignIn: true,
+      };
+    }
+
+    return {
+      message: 'Email confirmed successfully',
+      requiresSignIn: false,
+      ...(await this.generateTokens(user)),
+    };
+  }
+
   private signToken<T>(userId: string, expiresIn: number, payload?: T) {
     return this.jwtService.signAsync(
       {

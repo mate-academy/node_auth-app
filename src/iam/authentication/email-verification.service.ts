@@ -1,7 +1,7 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { createHash, randomBytes } from 'node:crypto';
 
-import type { Prisma } from '../../../generated/prisma/client';
+import type { Prisma, User } from '../../../generated/prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 
 const TOKEN_TTL_MS = 24 * 60 * 60 * 1000;
@@ -24,11 +24,12 @@ export class EmailVerificationService {
     return token;
   }
 
-  async verifyEmail(token: string): Promise<void> {
+  async verifyEmail(token: string): Promise<User> {
     const tokenHash = this.hashToken(token);
-    const now = new Date();
 
-    await this.prisma.$transaction(async (tx) => {
+    return this.prisma.$transaction(async (tx) => {
+      const now = new Date();
+
       const verificationToken = await tx.emailVerificationToken.findUnique({
         where: { tokenHash },
       });
@@ -50,10 +51,17 @@ export class EmailVerificationService {
         throw new BadRequestException('Verification link is invalid or expired');
       }
 
-      await tx.user.update({
-        where: { id: verificationToken.userId },
+      const activated = await tx.user.updateMany({
+        where: {
+          id: verificationToken.userId,
+          emailVerifiedAt: null,
+        },
         data: { emailVerifiedAt: now },
       });
+
+      if (activated.count !== 1) {
+        throw new BadRequestException('Email is already verified');
+      }
 
       await tx.emailVerificationToken.updateMany({
         where: {
@@ -61,6 +69,10 @@ export class EmailVerificationService {
           usedAt: null,
         },
         data: { usedAt: now },
+      });
+
+      return tx.user.findUniqueOrThrow({
+        where: { id: verificationToken.userId },
       });
     });
   }

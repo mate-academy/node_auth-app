@@ -21,7 +21,6 @@ import { SetupTfaDto } from './dto/setup-tfa.dto/setup-tfa.dto';
 import { SignInDto } from './dto/sign-in.dto/sign-in.dto';
 import { SignUpDto } from './dto/sign-up.dto/sign-up.dto';
 import { VerifyEmailDto } from './dto/verify-email.dto/verify-email.dto';
-import { EmailVerificationService } from './email-verification.service';
 import { AuthType } from './enums/auth-type.enum';
 import { OtpAuthenticationService } from './otp-authentication.service';
 import { PasswordResetService } from './password-reset.service';
@@ -32,7 +31,6 @@ export class AuthenticationController {
   constructor(
     private readonly authService: AuthenticationService,
     private readonly otpAuthService: OtpAuthenticationService,
-    private readonly emailVerificationService: EmailVerificationService,
     private readonly passwordResetService: PasswordResetService,
   ) {}
 
@@ -86,12 +84,8 @@ export class AuthenticationController {
   @Throttle(AUTH_RATE_LIMITS.confirmation)
   @HttpCode(HttpStatus.OK)
   @Post('verify-email')
-  async verifyEmail(@Body() dto: VerifyEmailDto) {
-    await this.emailVerificationService.verifyEmail(dto.token);
-
-    return {
-      message: 'Email confirmed successfully',
-    };
+  verifyEmail(@Body() dto: VerifyEmailDto) {
+    return this.authService.verifyEmail(dto.token);
   }
 
   @Throttle(AUTH_RATE_LIMITS.email)
