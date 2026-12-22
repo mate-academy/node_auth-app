@@ -9,14 +9,17 @@ export class SignUpDto {
   name: string;
 
   @IsOptional()
-  @Transform(({ value }) => value.trim().toLowerCase())
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim().toLowerCase() : value))
   @IsEmail()
   @MaxLength(320)
   email?: string;
 
   @IsOptional()
-  @Transform(({ value }) => value.trim())
-  @Matches(/^\+[1-9]\d{7,14}$/)
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
+  @IsString()
+  @Matches(/^\+[1-9]\d{7,14}$/, {
+    message: 'phone must be a valid international phone number',
+  })
   phone?: string;
 
   @IsString()

@@ -8,12 +8,12 @@ export class ResetPasswordDto {
   token: string;
 
   @IsString()
-  @MinLength(8)
+  @MinLength(10)
   @MaxLength(128)
   password: string;
 
   @IsString()
-  @MinLength(8)
+  @MinLength(10)
   @MaxLength(128)
   passwordConfirmation: string;
 }

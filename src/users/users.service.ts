@@ -2,6 +2,7 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma } from '../../generated/prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { UpdateProfileDto } from '../iam/authentication/dto/update-profile.dto/update-profile.dto';
+import { ListUsersDto } from './dto/list-users.dto';
 
 const PROFILE_SELECT = {
   id: true,
@@ -15,6 +16,28 @@ const PROFILE_SELECT = {
 @Injectable()
 export class UsersService {
   constructor(private readonly prisma: PrismaService) {}
+
+  async findAll({ page, limit }: ListUsersDto) {
+    const users = await this.prisma.user.findMany({
+      skip: (page - 1) * limit,
+      take: limit,
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        phone: true,
+        role: true,
+        createdAt: true,
+      },
+    });
+
+    return {
+      items: users,
+      page,
+      limit,
+    };
+  }
 
   async getProfile(userId: string) {
     const user = await this.prisma.user.findUnique({

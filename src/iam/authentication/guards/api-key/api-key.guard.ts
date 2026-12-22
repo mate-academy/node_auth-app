@@ -3,7 +3,7 @@ import type { Request } from 'express';
 import { PrismaService } from '../../../../prisma/prisma.service';
 import { ApiKeysService } from '../../api-keys.service';
 import { REQUEST_USER_KEY } from '../../../iam.module';
-
+import { isUUID } from 'class-validator';
 import { Permission, type PermissionType } from '../../../authorization/permission.type';
 import { ActiveUserData } from '../../../interfaces';
 
@@ -29,8 +29,8 @@ export class ApiKeyGuard implements CanActivate {
 
     const id = this.apiKeysService.extractIdFromApiKey(apiKey);
 
-    if (!id) {
-      throw new UnauthorizedException();
+    if (!isUUID(id)) {
+      throw new UnauthorizedException('Invalid API key');
     }
 
     const apiKeyEntity = await this.prisma.apiKey.findUnique({
