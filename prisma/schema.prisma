@@ -1,0 +1,36 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Get a free hosted Postgres database in seconds: `npx create-db`
+
+generator client {
+  provider = "prisma-client-js"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model User {
+  id                             String         @id @default(uuid())
+  name                           String
+  email                          String         @unique
+  password                       String
+  activationToken                String?        @unique @map("activation_token")
+  pendingEmail                   String?        @unique @map("pending_email")
+  pendingEmailConfirmationToken  String?        @unique @map("pending_email_confirmation_token")
+  passwordResetConfirmationToken String?        @unique @map("password_reset_confirmation_token")
+  refreshTokens                  RefreshToken[]
+
+  @@map("users")
+}
+
+model RefreshToken {
+  id           String @id @default(uuid())
+  userId       String
+  refreshToken String @unique
+  user         User   @relation(fields: [userId], references: [id])
+
+  @@map("refresh_tokens")
+}

@@ -1,0 +1,20 @@
+@use '../../styles/mixins' as *;
+@use '../../styles/variables' as *;
+
+.checkEmailPage {
+  display: flex;
+  flex-direction: column;
+  padding: 25vh 14px;
+  align-items: center;
+  gap: 12px;
+  height: 100vh;
+  text-align: center;
+}
+
+.message {
+  @include text-header;
+}
+
+.descr {
+  @include text-secondary;
+}
