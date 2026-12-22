@@ -38,7 +38,7 @@ export const emailService = {
   },
 
   sendPasswordResetConfirmation: (email, confirmationToken) => {
-    const link = `${process.env.CLIENT_URL}/auth/password-reset/${confirmationToken}`;
+    const link = `${process.env.CLIENT_URL}/#/password-reset/${confirmationToken}`;
     const html = `
       <h1>Email confirmation</h1>
       <a href="${link}">${link}</a>

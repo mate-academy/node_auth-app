@@ -88,9 +88,9 @@ export const LoginPage = () => {
             </div>
           </div>
 
-          <a href="." className={styles.linkText}>
+          <Link to="/forgot-password" className={styles.linkText}>
             Forgot your password?
-          </a>
+          </Link>
 
           {error && (
             <ul className={styles.errors}>

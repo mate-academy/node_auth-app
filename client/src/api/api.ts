@@ -152,3 +152,21 @@ export const changePassword = (
     accessToken,
   });
 };
+
+export const requestPasswordChange = (email: string) => {
+  return request<null>('/auth/password-reset', {
+    method: 'POST',
+    data: { email },
+  });
+};
+
+export const resetPassword = (
+  newPassword: string,
+  newPasswordConfirmation: string,
+  confirmationToken: string,
+) => {
+  return request<null>(`/auth/password-reset/${confirmationToken}`, {
+    method: 'PATCH',
+    data: { newPassword, newPasswordConfirmation },
+  });
+};

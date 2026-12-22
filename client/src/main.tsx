@@ -14,6 +14,8 @@ import { AuthProvider } from './shared/contexts/AuthContext';
 import { RequireGuest } from './modules/RequireGuest';
 import { ActivationPage } from './modules/ActivationPage';
 import { NewEmailConfirmation } from './modules/NewEmailConfirmation';
+import { ForgotPasswordPage } from './modules/ForgotPasswordPage';
+import { ResetPasswordPage } from './modules/ResetPasswordPage';
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
@@ -33,6 +35,11 @@ createRoot(document.getElementById('root')!).render(
               <Route path="registration" element={<RegistrationPage />} />
               <Route path="check-email" element={<CheckEmailPage />} />
               <Route path="activation/:token" element={<ActivationPage />} />
+              <Route path="forgot-password" element={<ForgotPasswordPage />} />
+              <Route
+                path="password-reset/:token"
+                element={<ResetPasswordPage />}
+              />
             </Route>
 
             <Route element={<RequireAuth />}>
