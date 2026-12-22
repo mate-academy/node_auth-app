@@ -1,6 +1,7 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { createHash, randomBytes } from 'node:crypto';
 
+import type { Prisma } from '../../../generated/prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 
 const TOKEN_TTL_MS = 24 * 60 * 60 * 1000;
@@ -9,10 +10,10 @@ const TOKEN_TTL_MS = 24 * 60 * 60 * 1000;
 export class EmailVerificationService {
   constructor(private readonly prisma: PrismaService) {}
 
-  async createToken(userId: string): Promise<string> {
+  async createToken(userId: string, tx: Prisma.TransactionClient): Promise<string> {
     const token = randomBytes(32).toString('hex');
 
-    await this.prisma.emailVerificationToken.create({
+    await tx.emailVerificationToken.create({
       data: {
         userId,
         tokenHash: this.hashToken(token),
@@ -42,9 +43,7 @@ export class EmailVerificationService {
           usedAt: null,
           expiresAt: { gt: now },
         },
-        data: {
-          usedAt: now,
-        },
+        data: { usedAt: now },
       });
 
       if (consumed.count !== 1) {
@@ -52,12 +51,8 @@ export class EmailVerificationService {
       }
 
       await tx.user.update({
-        where: {
-          id: verificationToken.userId,
-        },
-        data: {
-          emailVerifiedAt: now,
-        },
+        where: { id: verificationToken.userId },
+        data: { emailVerifiedAt: now },
       });
 
       await tx.emailVerificationToken.updateMany({
@@ -65,9 +60,7 @@ export class EmailVerificationService {
           userId: verificationToken.userId,
           usedAt: null,
         },
-        data: {
-          usedAt: now,
-        },
+        data: { usedAt: now },
       });
     });
   }

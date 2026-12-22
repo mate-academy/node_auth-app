@@ -1,96 +1,73 @@
-import { Injectable, InternalServerErrorException } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { Resend } from 'resend';
+
+import type { Prisma } from '../../generated/prisma/client';
+import { MailOutboxService } from './mail-outbox.service';
 
 @Injectable()
 export class MailService {
-  private readonly resend: Resend;
-
-  private readonly from: string;
-
   private readonly frontendUrl: string;
 
-  constructor(configService: ConfigService) {
-    this.resend = new Resend(configService.getOrThrow<string>('RESEND_API_KEY'));
-    this.from = configService.getOrThrow<string>('MAIL_FROM');
+  constructor(
+    configService: ConfigService,
+    private readonly outbox: MailOutboxService,
+  ) {
     this.frontendUrl = configService.getOrThrow<string>('FRONTEND_URL');
   }
 
-  async sendVerificationEmail(email: string, token: string): Promise<void> {
-    const verificationUrl = new URL('/verify-email', this.frontendUrl);
+  queueVerificationEmail(tx: Prisma.TransactionClient, email: string, token: string): Promise<void> {
+    const url = this.createLink('/verify-email', token);
 
-    verificationUrl.searchParams.set('token', token);
-
-    const { error } = await this.resend.emails.send({
-      from: this.from,
+    return this.outbox.enqueue(tx, {
       to: email,
       subject: 'Verify your email address',
       text: [
         'Please verify your email address using the link below:',
         '',
-        verificationUrl.toString(),
+        url,
         '',
         'This link expires in 24 hours.',
         'If you did not create an account, please ignore this email.',
       ].join('\n'),
     });
-
-    if (error) {
-      throw new InternalServerErrorException('Failed to send verification email');
-    }
   }
 
-  async sendPasswordResetEmail(email: string, token: string): Promise<void> {
-    const resetUrl = new URL('/reset-password', this.frontendUrl);
+  queuePasswordResetEmail(tx: Prisma.TransactionClient, email: string, token: string): Promise<void> {
+    const url = this.createLink('/reset-password', token);
 
-    resetUrl.searchParams.set('token', token);
-
-    const { error } = await this.resend.emails.send({
-      from: this.from,
+    return this.outbox.enqueue(tx, {
       to: email,
       subject: 'Reset your password',
       text: [
         'Use the link below to reset your password:',
         '',
-        resetUrl.toString(),
+        url,
         '',
         'This link expires in 1 hour.',
         'If you did not request a password reset, please ignore this email.',
       ].join('\n'),
     });
-
-    if (error) {
-      throw new InternalServerErrorException('Failed to send password reset email');
-    }
   }
 
-  async sendEmailChangeConfirmation(email: string, token: string): Promise<void> {
-    const confirmationUrl = new URL('/confirm-email-change', this.frontendUrl);
+  queueEmailChangeConfirmation(tx: Prisma.TransactionClient, email: string, token: string): Promise<void> {
+    const url = this.createLink('/confirm-email-change', token);
 
-    confirmationUrl.searchParams.set('token', token);
-
-    const { error } = await this.resend.emails.send({
-      from: this.from,
+    return this.outbox.enqueue(tx, {
       to: email,
       subject: 'Confirm your new email address',
       text: [
         'Use the link below to confirm your new email address:',
         '',
-        confirmationUrl.toString(),
+        url,
         '',
         'This link expires in 1 hour.',
         'If you did not request this change, please ignore this email.',
       ].join('\n'),
     });
-
-    if (error) {
-      throw new InternalServerErrorException('Failed to send email change confirmation');
-    }
   }
 
-  async sendEmailChangedNotification(email: string): Promise<void> {
-    const { error } = await this.resend.emails.send({
-      from: this.from,
+  queueEmailChangedNotification(tx: Prisma.TransactionClient, email: string): Promise<void> {
+    return this.outbox.enqueue(tx, {
       to: email,
       subject: 'Your account email address has changed',
       text: [
@@ -100,9 +77,13 @@ export class MailService {
         'If you did not make this change, please contact support immediately.',
       ].join('\n'),
     });
+  }
 
-    if (error) {
-      throw new InternalServerErrorException('Failed to send email change notification');
-    }
+  private createLink(path: string, token: string): string {
+    const url = new URL(path, this.frontendUrl);
+
+    url.searchParams.set('token', token);
+
+    return url.toString();
   }
 }

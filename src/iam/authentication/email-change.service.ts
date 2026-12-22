@@ -1,9 +1,19 @@
-import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  HttpException,
+  HttpStatus,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { createHash, randomBytes } from 'node:crypto';
+
+import { Prisma } from '../../../generated/prisma/client';
+import { MailOutboxService } from '../../mail/mail-outbox.service';
+import { MailService } from '../../mail/mail.service';
 import { PrismaService } from '../../prisma/prisma.service';
 import { HashingService } from '../hashing';
 import { ChangeEmailDto } from './dto/change-email.dto/change-email.dto';
-import { Prisma } from '../../../generated/prisma/client';
 
 const TOKEN_TTL_MS = 60 * 60 * 1000;
 
@@ -12,13 +22,14 @@ export class EmailChangeService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly hashingService: HashingService,
+    private readonly mailService: MailService,
+    private readonly mailOutbox: MailOutboxService,
   ) {}
 
-  async requestChange(userId: string, dto: ChangeEmailDto) {
-    const user = await this.prisma.user.findUnique({
+  async requestChange(userId: string, dto: ChangeEmailDto, tx: Prisma.TransactionClient): Promise<void> {
+    const user = await tx.user.findUnique({
       where: { id: userId },
       select: {
-        id: true,
         email: true,
         passwordHash: true,
       },
@@ -42,7 +53,7 @@ export class EmailChangeService {
       throw new BadRequestException('New email must differ from the current email');
     }
 
-    const existingUser = await this.prisma.user.findUnique({
+    const existingUser = await tx.user.findUnique({
       where: { email: dto.newEmail },
       select: { id: true },
     });
@@ -51,9 +62,15 @@ export class EmailChangeService {
       throw new ConflictException('Email is already registered');
     }
 
+    const reserved = await this.mailOutbox.reserveCooldown(tx, 'confirm-email-change', dto.newEmail);
+
+    if (!reserved) {
+      throw new HttpException('Please wait before requesting another confirmation email', HttpStatus.TOO_MANY_REQUESTS);
+    }
+
     const token = randomBytes(32).toString('hex');
 
-    await this.prisma.emailChangeToken.create({
+    await tx.emailChangeToken.create({
       data: {
         userId,
         newEmail: dto.newEmail,
@@ -62,17 +79,14 @@ export class EmailChangeService {
       },
     });
 
-    return {
-      token,
-      newEmail: dto.newEmail,
-    };
+    await this.mailService.queueEmailChangeConfirmation(tx, dto.newEmail, token);
   }
 
   async confirmChange(token: string) {
     const tokenHash = this.hashToken(token);
 
-    const result = await this.prisma
-      .$transaction(async (tx) => {
+    try {
+      return await this.prisma.$transaction(async (tx) => {
         const now = new Date();
 
         const emailChangeToken = await tx.emailChangeToken.findUnique({
@@ -88,9 +102,11 @@ export class EmailChangeService {
           select: { email: true },
         });
 
-        if (!user || !user.email) {
+        if (!user?.email) {
           throw new BadRequestException('Email change is unavailable');
         }
+
+        const oldEmail = user.email;
 
         const consumed = await tx.emailChangeToken.updateMany({
           where: {
@@ -108,7 +124,7 @@ export class EmailChangeService {
         const updated = await tx.user.updateMany({
           where: {
             id: emailChangeToken.userId,
-            email: user.email,
+            email: oldEmail,
           },
           data: {
             email: emailChangeToken.newEmail,
@@ -145,21 +161,21 @@ export class EmailChangeService {
           data: { usedAt: now },
         });
 
+        await this.mailService.queueEmailChangedNotification(tx, oldEmail);
+
         return {
           userId: emailChangeToken.userId,
-          oldEmail: user.email,
+          oldEmail,
           newEmail: emailChangeToken.newEmail,
         };
-      })
-      .catch((error: unknown) => {
-        if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
-          throw new ConflictException('Email is already registered');
-        }
-
-        throw error;
       });
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
+        throw new ConflictException('Email is already registered');
+      }
 
-    return result;
+      throw error;
+    }
   }
 
   private hashToken(token: string): string {

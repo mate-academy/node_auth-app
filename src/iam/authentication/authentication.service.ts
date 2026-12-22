@@ -6,27 +6,29 @@ import {
   Injectable,
   UnauthorizedException,
 } from '@nestjs/common';
-import { PrismaService } from '../../prisma/prisma.service';
-import { HashingService } from '../hashing';
-import { SignUpDto } from './dto/sign-up.dto/sign-up.dto';
-import { Prisma, type User } from '../../../generated/prisma/client';
-import { SignInDto } from './dto/sign-in.dto/sign-in.dto';
 import { ConfigType } from '@nestjs/config';
-import jwtConfig from '../config/jwt.config';
 import { JwtService } from '@nestjs/jwt';
-import { RefreshTokenDto } from './dto/refresh-token/refresh-token.dto';
-import { InvalidatedRefreshTokenError, RefreshTokenIdsStorage } from './refresh-token-ids.storage';
 import { randomUUID } from 'node:crypto';
-import { Permission, PermissionType } from '../authorization/permission.type';
-import { OtpAuthenticationService } from './otp-authentication.service';
+
+import { Prisma, type User } from '../../../generated/prisma/client';
+import { MailOutboxService } from '../../mail/mail-outbox.service';
 import { MailService } from '../../mail/mail.service';
-import { EmailVerificationService } from './email-verification.service';
-import { PasswordResetService } from './password-reset.service';
-import { ChangePasswordDto } from './dto/change-password.dto/change-password.dto';
-import { EmailChangeService } from './email-change.service';
-import { ChangeEmailDto } from './dto/change-email.dto/change-email.dto';
+import { PrismaService } from '../../prisma/prisma.service';
+import { Permission, type PermissionType } from '../authorization/permission.type';
+import jwtConfig from '../config/jwt.config';
+import { HashingService } from '../hashing';
+import { isRefreshTokenPayload, type AccessTokenPayload, type RefreshTokenPayload } from '../interfaces/token-payload';
 import { AuthAttemptsService } from './auth-attempts.service';
-import { AccessTokenPayload, RefreshTokenPayload, isRefreshTokenPayload } from '../interfaces/token-payload';
+import { ChangeEmailDto } from './dto/change-email.dto/change-email.dto';
+import { ChangePasswordDto } from './dto/change-password.dto/change-password.dto';
+import { RefreshTokenDto } from './dto/refresh-token/refresh-token.dto';
+import { SignInDto } from './dto/sign-in.dto/sign-in.dto';
+import { SignUpDto } from './dto/sign-up.dto/sign-up.dto';
+import { EmailChangeService } from './email-change.service';
+import { EmailVerificationService } from './email-verification.service';
+import { OtpAuthenticationService } from './otp-authentication.service';
+import { PasswordResetService } from './password-reset.service';
+import { InvalidatedRefreshTokenError, RefreshTokenIdsStorage } from './refresh-token-ids.storage';
 
 @Injectable()
 export class AuthenticationService {
@@ -43,6 +45,7 @@ export class AuthenticationService {
     private readonly passwordResetService: PasswordResetService,
     private readonly emailChangeService: EmailChangeService,
     private readonly authAttempts: AuthAttemptsService,
+    private readonly mailOutbox: MailOutboxService,
   ) {}
 
   async signUp(signUpDto: SignUpDto) {
@@ -55,37 +58,41 @@ export class AuthenticationService {
 
     const passwordHash = await this.hashingService.hash(signUpDto.password);
 
-    const user = await this.prisma.user
-      .create({
-        data: {
-          name: signUpDto.name,
-          email,
-          phone,
-          passwordHash,
-        },
-        select: {
-          id: true,
-          name: true,
-          email: true,
-          phone: true,
-          createdAt: true,
-        },
-      })
-      .catch((error: unknown) => {
-        if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
-          throw new ConflictException('Email or phone is already registered');
+    try {
+      return await this.prisma.$transaction(async (tx) => {
+        const user = await tx.user.create({
+          data: {
+            name: signUpDto.name,
+            email,
+            phone,
+            passwordHash,
+          },
+          select: {
+            id: true,
+            name: true,
+            email: true,
+            phone: true,
+            createdAt: true,
+          },
+        });
+
+        if (user.email) {
+          await this.mailOutbox.reserveCooldown(tx, 'verify-email', user.email);
+
+          const token = await this.emailVerificationService.createToken(user.id, tx);
+
+          await this.mailService.queueVerificationEmail(tx, user.email, token);
         }
 
-        throw error;
+        return user;
       });
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
+        throw new ConflictException('Email or phone is already registered');
+      }
 
-    if (user.email) {
-      const token = await this.emailVerificationService.createToken(user.id);
-
-      await this.mailService.sendVerificationEmail(user.email, token);
+      throw error;
     }
-
-    return user;
   }
 
   async signIn(signInDto: SignInDto) {
@@ -188,114 +195,109 @@ export class AuthenticationService {
       await this.refreshTokenIdsStorage.insert(user.id, refreshTokenId, user.authVersion);
     }
 
-    return {
-      accessToken,
-      refreshToken,
-    };
+    return { accessToken, refreshToken };
   }
 
   async refreshTokens(refreshTokenDto: RefreshTokenDto) {
+    let payload: Record<string, unknown>;
+
     try {
-      const payload = await this.jwtService.verifyAsync<Record<string, unknown>>(refreshTokenDto.refreshToken, {
+      payload = await this.jwtService.verifyAsync<Record<string, unknown>>(refreshTokenDto.refreshToken, {
         secret: this.jwtConfiguration.secret,
         audience: this.jwtConfiguration.audience,
         issuer: this.jwtConfiguration.issuer,
       });
+    } catch {
+      throw new UnauthorizedException('Invalid or expired refresh token');
+    }
 
-      if (!isRefreshTokenPayload(payload)) {
-        throw new UnauthorizedException('Invalid refresh token');
-      }
+    if (!isRefreshTokenPayload(payload)) {
+      throw new UnauthorizedException('Invalid refresh token');
+    }
 
-      const user = await this.prisma.user.findUniqueOrThrow({
-        where: { id: payload.sub },
-      });
+    const user = await this.prisma.user.findUnique({
+      where: { id: payload.sub },
+    });
 
-      if (user.authVersion !== payload.authVersion) {
-        throw new UnauthorizedException('Session has been revoked');
-      }
+    if (!user || user.authVersion !== payload.authVersion) {
+      throw new UnauthorizedException('Session has been revoked');
+    }
 
+    try {
       return await this.generateTokens(user, payload.refreshTokenId);
     } catch (error) {
       if (error instanceof InvalidatedRefreshTokenError) {
-        throw new UnauthorizedException('Access denied');
+        throw new UnauthorizedException('Refresh token has been revoked or already used');
       }
 
-      throw new UnauthorizedException('Invalid or expired refresh token');
+      throw error;
     }
   }
 
   async resendVerification(email: string): Promise<void> {
-    const user = await this.prisma.user.findUnique({
-      where: { email },
-      select: {
-        id: true,
-        email: true,
-        emailVerifiedAt: true,
-      },
+    await this.prisma.$transaction(async (tx) => {
+      const user = await tx.user.findUnique({
+        where: { email },
+        select: {
+          id: true,
+          email: true,
+          emailVerifiedAt: true,
+        },
+      });
+
+      if (!user?.email || user.emailVerifiedAt) {
+        return;
+      }
+
+      const reserved = await this.mailOutbox.reserveCooldown(tx, 'verify-email', user.email);
+
+      if (!reserved) {
+        return;
+      }
+
+      const token = await this.emailVerificationService.createToken(user.id, tx);
+
+      await this.mailService.queueVerificationEmail(tx, user.email, token);
     });
+  }
 
-    if (!user || !user.email || user.emailVerifiedAt) {
-      return;
-    }
+  async requestEmailChange(userId: string, dto: ChangeEmailDto): Promise<void> {
+    await this.prisma.$transaction((tx) => this.emailChangeService.requestChange(userId, dto, tx));
+  }
 
-    const latestToken = await this.prisma.emailVerificationToken.findFirst({
-      where: { userId: user.id },
-      orderBy: { createdAt: 'desc' },
-      select: { createdAt: true },
+  async confirmEmailChange(token: string): Promise<void> {
+    await this.emailChangeService.confirmChange(token);
+  }
+
+  async forgotPassword(email: string): Promise<void> {
+    await this.prisma.$transaction(async (tx) => {
+      const user = await tx.user.findUnique({
+        where: { email },
+        select: {
+          id: true,
+          email: true,
+          passwordHash: true,
+        },
+      });
+
+      if (!user?.email || !user.passwordHash) {
+        return;
+      }
+
+      const reserved = await this.mailOutbox.reserveCooldown(tx, 'reset-password', user.email);
+
+      if (!reserved) {
+        return;
+      }
+
+      const token = await this.passwordResetService.createToken(user.id, tx);
+
+      await this.mailService.queuePasswordResetEmail(tx, user.email, token);
     });
-
-    if (latestToken && Date.now() - latestToken.createdAt.getTime() < 60_000) {
-      return;
-    }
-
-    const token = await this.emailVerificationService.createToken(user.id);
-
-    await this.mailService.sendVerificationEmail(user.email, token);
   }
 
   async signOut(userId: string): Promise<void> {
     await this.refreshTokenIdsStorage.invalidate(userId);
-  }
-
-  async requestEmailChange(userId: string, dto: ChangeEmailDto): Promise<void> {
-    const { token, newEmail } = await this.emailChangeService.requestChange(userId, dto);
-
-    await this.mailService.sendEmailChangeConfirmation(newEmail, token);
-  }
-
-  async confirmEmailChange(token: string): Promise<void> {
-    const { oldEmail } = await this.emailChangeService.confirmChange(token);
-
-    await this.mailService.sendEmailChangedNotification(oldEmail);
-  }
-
-  async forgotPassword(email: string): Promise<void> {
-    const user = await this.prisma.user.findUnique({
-      where: { email },
-      select: {
-        id: true,
-        email: true,
-        passwordHash: true,
-      },
-    });
-
-    if (!user || !user.email || !user.passwordHash) {
-      return;
-    }
-
-    const latestToken = await this.prisma.passwordResetToken.findFirst({
-      where: { userId: user.id },
-      orderBy: { createdAt: 'desc' },
-      select: { createdAt: true },
-    });
-
-    if (latestToken && Date.now() - latestToken.createdAt.getTime() < 60_000) {
-      return;
-    }
-
-    const token = await this.passwordResetService.createToken(user.id);
-
-    await this.mailService.sendPasswordResetEmail(user.email, token);
   }
 
   async changePassword(userId: string, dto: ChangePasswordDto): Promise<void> {
@@ -367,6 +369,7 @@ export class AuthenticationService {
   async disableTfa(userId: string, currentPassword: string, code: string): Promise<void> {
     await this.otpAuthService.disable(userId, currentPassword, code);
   }
+
   private signToken<T>(userId: string, expiresIn: number, payload?: T) {
     return this.jwtService.signAsync(
       {

@@ -1,5 +1,7 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { createHash, randomBytes } from 'node:crypto';
+
+import type { Prisma } from '../../../generated/prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import { HashingService } from '../hashing';
 import { ResetPasswordDto } from './dto/reset-password.dto/reset-password.dto';
@@ -13,10 +15,10 @@ export class PasswordResetService {
     private readonly hashingService: HashingService,
   ) {}
 
-  async createToken(userId: string): Promise<string> {
+  async createToken(userId: string, tx: Prisma.TransactionClient): Promise<string> {
     const token = randomBytes(32).toString('hex');
 
-    await this.prisma.passwordResetToken.create({
+    await tx.passwordResetToken.create({
       data: {
         userId,
         tokenHash: this.hashToken(token),
