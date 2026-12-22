@@ -43,16 +43,18 @@ const request = async <T>(
 
   options.credentials = 'include';
 
-  options.headers = {};
+  const headers: Record<string, string> = {};
 
   if (accessToken) {
-    options.headers.Authorization = `Bearer ${accessToken}`;
+    headers.Authorization = `Bearer ${accessToken}`;
   }
 
   if (data) {
     options.body = JSON.stringify(data);
-    options.headers['Content-Type'] = 'application/json';
+    headers['Content-Type'] = 'application/json';
   }
+
+  options.headers = headers;
 
   const response = await fetch(BASE_URL + url, options);
 
@@ -161,12 +163,12 @@ export const requestPasswordChange = (email: string) => {
 };
 
 export const resetPassword = (
-  newPassword: string,
-  newPasswordConfirmation: string,
+  password: string,
+  confirmation: string,
   confirmationToken: string,
 ) => {
   return request<null>(`/auth/password-reset/${confirmationToken}`, {
     method: 'PATCH',
-    data: { newPassword, newPasswordConfirmation },
+    data: { password, confirmation },
   });
 };

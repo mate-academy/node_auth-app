@@ -28,7 +28,7 @@ export const ChangePasswordForm = () => {
   };
 
   const handleFormSubmit = async (
-    event: React.SubmitEvent<HTMLFormElement>,
+    event: React.FormEvent<HTMLFormElement>,
   ) => {
     event.preventDefault();
 

@@ -9,6 +9,7 @@ export const ResetPasswordPage = () => {
   const [newPassword, setNewPassword] = useState('');
   const [confirmation, setConfirmation] = useState('');
   const [hasChanged, setHasChanged] = useState(false);
+  const [error, setError] = useState('');
 
   const handleNewPasswordChange = (
     event: React.ChangeEvent<HTMLInputElement>,
@@ -22,12 +23,18 @@ export const ResetPasswordPage = () => {
     setConfirmation(event.target.value);
   };
 
-  const handleFormSubmit = async (
-    event: React.SubmitEvent<HTMLFormElement>,
-  ) => {
+  const handleFormSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
 
+    setError('');
+
     if (!token) {
+      return;
+    }
+
+    if (newPassword !== confirmation) {
+      setError('Passwords must be equal');
+
       return;
     }
 
@@ -39,6 +46,17 @@ export const ResetPasswordPage = () => {
 
     setHasChanged(true);
   };
+
+  if (hasChanged) {
+    return (
+      <p className={styles.switchText}>
+        Password successfully changed!{' '}
+        <Link to={'/login'} className={styles.linkText}>
+          Return to login
+        </Link>
+      </p>
+    );
+  }
 
   return (
     <div className={styles.loginPage}>
@@ -82,18 +100,11 @@ export const ResetPasswordPage = () => {
             </div>
           </div>
 
+          {error && <p>{error}</p>}
+
           <button type="submit" className={styles.formButton}>
             Change password
           </button>
-
-          {hasChanged && (
-            <p className={styles.switchText}>
-              Password successfully changed!{' '}
-              <Link to={'/login'} className={styles.linkText}>
-                Return to login
-              </Link>
-            </p>
-          )}
         </form>
       </div>
     </div>

@@ -23,12 +23,21 @@ export const RegistrationPage = () => {
     setPassword(event.target.value);
   };
 
-  const handleFormSubmit = async (
-    event: React.SubmitEvent<HTMLFormElement>,
-  ) => {
+  const handleFormSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
 
     setError(null);
+
+    if (password.length < 8 || password.length > 32) {
+      setError({
+        message: 'Validation error.',
+        errors: {
+          password: 'The password length must be between 8 and 32 characters.',
+        },
+      });
+
+      return;
+    }
 
     const newUser = {
       name,
@@ -102,6 +111,9 @@ export const RegistrationPage = () => {
                 required
                 className={styles.input}
               />
+              <p className={styles.switchText}>
+                The password length must be between 8 and 32 characters
+              </p>
             </div>
           </div>
 

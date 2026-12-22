@@ -10,7 +10,7 @@ const transporter = nodemailer.createTransport({
 
 const send = (email, subject, html) => {
   return transporter.sendMail({
-    from: 'node_auth-app',
+    from: process.env.SMTP_USER,
     to: email,
     subject: subject,
     html: html,

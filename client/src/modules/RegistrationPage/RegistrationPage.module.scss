@@ -60,6 +60,11 @@
   display: flex;
   flex-direction: column;
   gap: 4px;
+
+  & .switchText {
+    margin-top: 8px;
+    align-self: flex-start;
+  }
 }
 
 .formButton {

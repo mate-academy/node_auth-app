@@ -10,9 +10,7 @@ export const ForgotPasswordPage = () => {
     setEmail(event.target.value);
   };
 
-  const handleFormSubmit = async (
-    event: React.SubmitEvent<HTMLFormElement>,
-  ) => {
+  const handleFormSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
 
     const response = await requestPasswordChange(email);
@@ -23,6 +21,10 @@ export const ForgotPasswordPage = () => {
 
     setIsSent(true);
   };
+
+  if (isSent) {
+    return <p className={styles.switchText}>Please check your email</p>;
+  }
 
   return (
     <div className={styles.loginPage}>
@@ -53,10 +55,6 @@ export const ForgotPasswordPage = () => {
           <button type="submit" className={styles.formButton}>
             Request change
           </button>
-
-          {isSent && (
-            <p className={styles.switchText}>Please check your email</p>
-          )}
         </form>
       </div>
     </div>

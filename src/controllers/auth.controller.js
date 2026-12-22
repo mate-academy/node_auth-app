@@ -110,16 +110,16 @@ export const authController = {
 
   resetPassword: async (req, res) => {
     const { confirmationToken } = req.params;
-    const { newPassword, newPasswordConfirmation } = req.body;
+    const { password, confirmation } = req.body;
 
-    if (newPassword !== newPasswordConfirmation) {
+    if (password !== confirmation) {
       throw ApiError.unprocessableEntity({
         message: 'Validation error.',
         errors: { password: 'passwords must match.' },
       });
     }
 
-    await authService.resetPassword(newPassword, confirmationToken);
+    await authService.resetPassword(password, confirmationToken);
 
     res.sendStatus(204);
   },

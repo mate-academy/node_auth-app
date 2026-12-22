@@ -5,6 +5,7 @@ import { confirmNewEmail } from '../../api/api';
 export const NewEmailConfirmation = () => {
   const { token } = useParams();
   const [isSuccess, setIsSuccess] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   const isConfirming = useRef(false);
 
@@ -18,17 +19,23 @@ export const NewEmailConfirmation = () => {
 
       try {
         if (!token) {
+          setError('Token is missing');
+
           return;
         }
 
         const confirmationResponse = await confirmNewEmail(token);
 
         if (confirmationResponse.error) {
+          setError('Something went wrong');
+
           return;
         }
 
         setIsSuccess(true);
       } catch (error) {
+        setError('Something went wrong');
+
         console.error(error);
       } finally {
         isConfirming.current = false;
@@ -37,6 +44,15 @@ export const NewEmailConfirmation = () => {
 
     fetchNeEmailConfirmation();
   }, [token]);
+
+  if (error) {
+    return (
+      <>
+        <h1>{error}</h1>
+        <Link to="/profile">Return to profile</Link>
+      </>
+    );
+  }
 
   if (isSuccess) {
     return (

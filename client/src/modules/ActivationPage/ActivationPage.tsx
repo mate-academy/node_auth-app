@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link, useParams } from 'react-router';
+import { Link, useNavigate, useParams } from 'react-router';
 import { activateUser } from '../../api/api';
 import { useAuth } from '../../shared/contexts/AuthContext';
 
 export const ActivationPage = () => {
+  const navigate = useNavigate();
   const [error, setError] = useState<string | null>(null);
   const { setAuthData } = useAuth();
   const { token } = useParams();
@@ -32,6 +33,7 @@ export const ActivationPage = () => {
         }
 
         setAuthData(activationResponse.data);
+        navigate('/profile', { replace: true });
       } catch (error) {
         console.error(error);
 
@@ -42,7 +44,7 @@ export const ActivationPage = () => {
     };
 
     fetchActivation();
-  }, [token, setAuthData]);
+  }, [token, setAuthData, navigate]);
 
   if (error) {
     return (
