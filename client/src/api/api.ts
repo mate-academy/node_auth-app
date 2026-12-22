@@ -139,3 +139,16 @@ export const changeEmail = (
 export const confirmNewEmail = (activationToken: string) => {
   return request<null>(`/auth/new-email-confirmation/${activationToken}`);
 };
+
+export const changePassword = (
+  oldPassword: string,
+  newPassword: string,
+  newPasswordConfirmation: string,
+  accessToken: string,
+) => {
+  return request<UserAuthData['user']>('/users/me/password', {
+    method: 'PATCH',
+    data: { oldPassword, newPassword, newPasswordConfirmation },
+    accessToken,
+  });
+};

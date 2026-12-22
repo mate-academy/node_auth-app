@@ -2,6 +2,7 @@ import { logout } from '../../api/api';
 import { useRequiredAuth } from '../../shared/contexts/AuthContext';
 import { ChangeEmailForm } from './components/ChangeEmailForm';
 import { ChangeNameForm } from './components/ChangeNameForm';
+import { ChangePasswordForm } from './components/ChangePasswordForm';
 import styles from './ProfilePage.module.scss';
 
 export const ProfilePage = () => {
@@ -40,6 +41,8 @@ export const ProfilePage = () => {
             </div>
 
             <ChangeEmailForm />
+
+            <ChangePasswordForm />
           </div>
 
           <button
