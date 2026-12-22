@@ -1,0 +1,32 @@
+services:
+  auth-postgres:
+    image: postgres:16
+    container_name: node-auth-postgres
+
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+
+    ports:
+      - "${POSTGRES_PORT}:5432"
+
+    volumes:
+      - node_auth_postgres_data:/var/lib/postgresql/data
+
+  auth-redis:
+    image: redis:7.4
+    container_name: node-auth-redis
+    restart: unless-stopped
+
+    ports:
+      - "127.0.0.1:${REDIS_PORT:-6379}:6379"
+
+    command: ["redis-server", "--appendonly", "yes"]
+
+    volumes:
+      - node_auth_redis_data:/data
+
+volumes:
+  node_auth_postgres_data:
+  node_auth_redis_data:

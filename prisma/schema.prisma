@@ -1,0 +1,121 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Get a free hosted Postgres database in seconds: `npx create-db`
+
+generator client {
+  provider = "prisma-client"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model User {
+  id                  String    @id @default(uuid()) @db.Uuid
+  name                String    @default("") @db.VarChar(100)
+  email               String?   @unique @db.VarChar(320)
+  phone               String?   @unique @db.VarChar(20)
+  passwordHash        String?   @map("password_hash") @db.VarChar(255)
+  googleId            String?   @unique @map("google_id")
+  isTfaEnabled        Boolean   @default(false) @map("is_tfa_enabled")
+  tfaSecret           String?   @map("tfa_secret")
+  pendingTfaSecret    String?   @map("pending_tfa_secret")
+  pendingTfaExpiresAt DateTime? @map("pending_tfa_expires_at")
+  authVersion         Int       @default(0) @map("auth_version")
+  emailVerifiedAt     DateTime? @map("email_verified_at")
+  phoneVerifiedAt     DateTime? @map("phone_verified_at")
+  createdAt           DateTime  @default(now()) @map("created_at")
+  updatedAt           DateTime  @updatedAt @map("updated_at")
+
+  emailVerificationTokens EmailVerificationToken[]
+  passwordResetTokens     PasswordResetToken[]
+  emailChangeTokens       EmailChangeToken[]
+
+  role        Role     @default(Regular)
+  permissions String[] @default([])
+  apiKeys     ApiKey[]
+
+  @@map("users")
+}
+
+enum Role {
+  Regular @map("regular")
+  Admin   @map("admin")
+}
+
+model ApiKey {
+  id      String @id @default(uuid()) @db.Uuid
+  keyHash String @map("key_hash") @db.VarChar(255)
+  userId  String @map("user_id") @db.Uuid
+  user    User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("api_keys")
+}
+
+model EmailVerificationToken {
+  id        String    @id @default(uuid()) @db.Uuid
+  tokenHash String    @unique @map("token_hash") @db.VarChar(64)
+  expiresAt DateTime  @map("expires_at")
+  createdAt DateTime  @default(now()) @map("created_at")
+  usedAt    DateTime? @map("used_at")
+
+  userId String @map("user_id") @db.Uuid
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("email_verification_tokens")
+}
+
+model PasswordResetToken {
+  id        String    @id @default(uuid()) @db.Uuid
+  tokenHash String    @unique @map("token_hash") @db.VarChar(64)
+  expiresAt DateTime  @map("expires_at")
+  createdAt DateTime  @default(now()) @map("created_at")
+  usedAt    DateTime? @map("used_at")
+
+  userId String @map("user_id") @db.Uuid
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("password_reset_tokens")
+}
+
+model EmailChangeToken {
+  id        String    @id @default(uuid()) @db.Uuid
+  tokenHash String    @unique @map("token_hash") @db.VarChar(64)
+  newEmail  String    @map("new_email") @db.VarChar(320)
+  expiresAt DateTime  @map("expires_at")
+  createdAt DateTime  @default(now()) @map("created_at")
+  usedAt    DateTime? @map("used_at")
+
+  userId String @map("user_id") @db.Uuid
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("email_change_tokens")
+}
+
+model MailOutbox {
+  id               String    @id @default(uuid()) @db.Uuid
+  encryptedPayload String    @map("encrypted_payload") @db.Text
+  attempts         Int       @default(0)
+  nextAttemptAt    DateTime  @default(now()) @map("next_attempt_at")
+  lockedUntil      DateTime? @map("locked_until")
+  lockToken        String?   @map("lock_token") @db.Uuid
+  sentAt           DateTime? @map("sent_at")
+  failedAt         DateTime? @map("failed_at")
+  createdAt        DateTime  @default(now()) @map("created_at")
+
+  @@index([sentAt, failedAt, nextAttemptAt])
+  @@map("mail_outbox")
+}
+
+model MailCooldown {
+  key           String   @id @db.VarChar(128)
+  nextAllowedAt DateTime @map("next_allowed_at")
+
+  @@map("mail_cooldowns")
+}
