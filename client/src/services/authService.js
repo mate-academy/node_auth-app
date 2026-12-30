@@ -28,7 +28,7 @@ function forgotPassword({ email }) {
 function resetPassword(resetToken, { password, confirmPassword }) {
   return httpClient.post(`/reset-password/${resetToken}`, {
     password,
-    confirmPassword,
+    confirmation,
   });
 }
 

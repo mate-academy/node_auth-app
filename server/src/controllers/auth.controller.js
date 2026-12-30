@@ -187,7 +187,7 @@ const forgotPassword = async (req, res) => {
 
 const resetPassword = async (req, res) => {
   const { resetToken } = req.params;
-  const { password, confirmPassword } = req.body;
+  const { password, confirmation } = req.body;
 
   const passwordError = validatePassword(password);
 
@@ -195,9 +195,9 @@ const resetPassword = async (req, res) => {
     throw ApiError.badRequest('Bad request', { password: passwordError });
   }
 
-  if (password !== confirmPassword) {
+  if (password !== confirmation) {
     throw ApiError.badRequest('Passwords do not match', {
-      confirmPassword: 'Passwords do not match',
+      confirmation: 'Passwords do not match',
     });
   }
 
@@ -238,7 +238,7 @@ const changeName = async (req, res) => {
 };
 
 const changePassword = async (req, res) => {
-  const { oldPassword, newPassword, confirmPassword } = req.body;
+  const { oldPassword, newPassword, confirmation } = req.body;
 
   if (!oldPassword) {
     throw ApiError.badRequest('Bad request', {
@@ -254,9 +254,9 @@ const changePassword = async (req, res) => {
     });
   }
 
-  if (newPassword !== confirmPassword) {
+  if (newPassword !== confirmation) {
     throw ApiError.badRequest('Bad request', {
-      confirmPassword: 'Passwords do not match',
+      confirmation: 'Passwords do not match',
     });
   }
 

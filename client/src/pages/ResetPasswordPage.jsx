@@ -38,14 +38,14 @@ export const ResetPasswordPage = () => {
       <Formik
         initialValues={{
           password: '',
-          confirmPassword: '',
+          confirmation: '',
         }}
         validateOnMount={true}
-        onSubmit={({ password, confirmPassword }, formikHelpers) => {
+        onSubmit={({ password, confirmation }, formikHelpers) => {
           setError('');
 
           return authService
-            .resetPassword(resetToken, { password, confirmPassword })
+            .resetPassword(resetToken, { password, confirmation })
             .then(() => {
               setSuccess(true);
             })
@@ -61,14 +61,14 @@ export const ResetPasswordPage = () => {
                 formikHelpers.setFieldError('password', errors.password);
               }
 
-              if (errors?.confirmPassword) {
+              if (errors?.confirmation) {
                 formikHelpers.setFieldError(
-                  'confirmPassword',
-                  errors.confirmPassword,
+                  'confirmation',
+                  errors.confirmation,
                 );
               }
 
-              if (message && !errors?.password && !errors?.confirmPassword) {
+              if (message && !errors?.password && !errors?.confirmation) {
                 setError(message);
               }
             });
@@ -115,7 +115,7 @@ export const ResetPasswordPage = () => {
             </div>
 
             <div className="field">
-              <label htmlFor="confirmPassword" className="label">
+              <label htmlFor="confirmation" className="label">
                 Confirm password
               </label>
 
@@ -129,21 +129,21 @@ export const ResetPasswordPage = () => {
                       return 'Passwords do not match';
                     }
                   }}
-                  name="confirmPassword"
+                  name="confirmation"
                   type="password"
-                  id="confirmPassword"
+                  id="confirmation"
                   placeholder="*******"
                   className={cn('input', {
                     'is-danger':
-                      touched.confirmPassword && errors.confirmPassword,
+                      touched.confirmation && errors.confirmation,
                   })}
                 />
                 <span className="icon is-small is-left">
                   <i className="fa fa-lock"></i>
                 </span>
               </div>
-              {touched.confirmPassword && errors.confirmPassword && (
-                <p className="help is-danger">{errors.confirmPassword}</p>
+              {touched.confirmation && errors.confirmation && (
+                <p className="help is-danger">{errors.confirmation}</p>
               )}
             </div>
 
@@ -155,7 +155,7 @@ export const ResetPasswordPage = () => {
                 })}
                 disabled={
                   isSubmitting ||
-                  Boolean(errors.password || errors.confirmPassword)
+                  Boolean(errors.password || errors.confirmation)
                 }
               >
                 Save new password

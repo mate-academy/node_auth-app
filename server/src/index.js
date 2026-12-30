@@ -25,10 +25,6 @@ app.use(
 app.use(authRouter);
 app.use('/users', userRouter);
 
-app.get('/', (req, res) => {
-  res.send('Hello');
-});
-
 app.use(errorMiddleWare);
 
 app.listen(PORT, () => {

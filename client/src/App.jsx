@@ -9,7 +9,6 @@ import { AuthContext } from './components/AuthContext.jsx';
 import { LoginPage } from './pages/LoginPage.jsx';
 import { RegistrationPage } from './pages/RegistrationPage.jsx';
 import { RequireAuth } from './components/RequireAuth.jsx';
-import { UsersPage } from './pages/UsersPage.jsx';
 import { HomePage } from './pages/HomePage.jsx';
 import { usePageError } from './hooks/usePageError.js';
 import { Loader } from './components/Loader.jsx';
@@ -46,10 +45,6 @@ function App() {
 
           {user && (
             <>
-              <NavLink to="/users" className="navbar-item">
-                Users
-              </NavLink>
-
               <NavLink to="/profile" className="navbar-item">
                 Profile
               </NavLink>
@@ -106,13 +101,13 @@ function App() {
           <Routes>
             <Route path="/" element={<HomePage />} />
 
-            <Route
-              path="confirm-email/:activationToken"
-              element={<AccountActivationPage />}
-            />
-
             <Route element={<PublicOnlyRoute />}>
               <Route path="sign-up" element={<RegistrationPage />} />
+
+              <Route
+                path="confirm-email/:activationToken"
+                element={<AccountActivationPage />}
+              />
 
               <Route
                 path="activate/:activationToken"
@@ -128,7 +123,6 @@ function App() {
             </Route>
 
             <Route element={<RequireAuth />}>
-              <Route path="users" element={<UsersPage />} />
               <Route path="profile" element={<ProfilePage />} />
             </Route>
 
