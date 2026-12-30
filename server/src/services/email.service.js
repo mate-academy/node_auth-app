@@ -18,7 +18,7 @@ export function send({ email, subject, html }) {
 }
 
 function sendActivationEmail(email, token) {
-  const href = `${process.env.CLIENT_HOST}/activate/${token}`;
+  const href = `${process.env.CLIENT_HOST}/confirm-email/${token}`;
   const html = `
   <h1>Activate account</h1>
   <a href="${href}">${href}</a>

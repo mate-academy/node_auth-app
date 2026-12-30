@@ -3,14 +3,6 @@ import { ApiError } from '../exeptions/api.error.js';
 import { emailService } from './email.service.js';
 import { User } from '../models/User.js';
 
-function getAllActivated() {
-  return User.findAll({
-    where: {
-      activationToken: null,
-    },
-  });
-}
-
 function normalize({ id, name, email }) {
   return { id, name, email };
 }
@@ -40,7 +32,6 @@ async function register(name, email, password) {
 }
 
 export const userService = {
-  getAllActivated,
   normalize,
   findByEmail,
   register,

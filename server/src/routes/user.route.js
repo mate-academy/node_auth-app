@@ -1,6 +1,5 @@
 import express from 'express';
 import { catchError } from '../middlewares/catchError.js';
-import { userController } from '../controllers/user.controller.js';
 import { authMiddleware } from '../middlewares/authMiddleware.js';
 import { authController } from '../controllers/auth.controller.js';
 

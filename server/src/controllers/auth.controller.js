@@ -6,7 +6,7 @@ import { tokenService } from '../services/token.service.js';
 import { User } from '../models/User.js';
 import { v4 as uuidv4 } from 'uuid';
 import { emailService } from '../services/email.service.js';
-!
+
 function validateName(value) {
   if (!value || !value.trim()) {
     return 'Name is required';
@@ -245,6 +245,7 @@ const changePassword = async (req, res) => {
       oldPassword: 'Old password is required',
     });
   }
+
   const passwordError = validatePassword(newPassword);
 
   if (passwordError) {
@@ -317,11 +318,13 @@ const changeEmail = async (req, res) => {
   }
 
   const existingUser = await userService.findByEmail(newEmail);
+
   if (existingUser) {
     throw ApiError.badRequest('Bad request', {
       newEmail: 'This email is already taken',
     });
   }
+
   const oldEmail = user.email;
   const activationToken = uuidv4();
 
