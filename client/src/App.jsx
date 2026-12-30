@@ -109,11 +109,6 @@ function App() {
                 element={<AccountActivationPage />}
               />
 
-              {/* <Route
-                path="activate/:activationToken"
-                element={<AccountActivationPage />}
-              /> */}
-
               <Route path="login" element={<LoginPage />} />
               <Route path="forgot-password" element={<ForgotPasswordPage />} />
               <Route
