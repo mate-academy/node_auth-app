@@ -8,8 +8,6 @@ export const errorMiddleWare = (error, req, res, next) => {
     });
   }
 
-  console.error('SERVER ERROR:', error);
-
   return res.status(500).send({
     message: 'Server error',
   });

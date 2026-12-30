@@ -7,16 +7,19 @@ import { authController } from '../controllers/auth.controller.js';
 export const userRouter = new express.Router();
 
 userRouter.get('/', authMiddleware, catchError(userController.getAllActivated));
+
 userRouter.patch(
   '/profile/name',
   authMiddleware,
   catchError(authController.changeName),
 );
+
 userRouter.patch(
   '/profile/password',
   authMiddleware,
   catchError(authController.changePassword),
 );
+
 userRouter.patch(
   '/profile/email',
   authMiddleware,

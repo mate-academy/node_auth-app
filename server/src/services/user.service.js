@@ -29,7 +29,7 @@ async function register(name, email, password) {
     });
   }
 
-  const createdUser = await User.create({
+  await User.create({
     name,
     email,
     password,

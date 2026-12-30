@@ -38,6 +38,7 @@ async function onResponseError(error) {
     const { accessToken } = await authClient.get('/refresh');
 
     localStorage.setItem('accessToken', accessToken);
+
     originalRequest.headers = {
       ...originalRequest.headers,
       Authorization: `Bearer ${accessToken}`,
