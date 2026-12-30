@@ -74,7 +74,7 @@ export const ProfilePage = () => {
         initialValues={{
           oldPassword: '',
           newPassword: '',
-          confirmPassword: '',
+          confirmation: '',
         }}
         onSubmit={(values, { resetForm, setFieldError }) => {
           setStatusMessage('');
@@ -93,7 +93,7 @@ export const ProfilePage = () => {
             });
         }}
       >
-        {({ errors, isSubmitting }) => (
+        {({ values, errors, isSubmitting }) => (
           <Form className="box">
             <h2 className="title is-5">Change password</h2>
             <div className="field">
@@ -131,19 +131,27 @@ export const ProfilePage = () => {
             </div>
 
             <div className="field">
-              <label htmlFor="confirmPassword" className="label">
+              <label htmlFor="confirmation" className="label">
                 Confirm password
               </label>
               <Field
-                name="confirmPassword"
+                validate={(value) => {
+                  if (!value) {
+                    return 'Please confirm your new password';
+                  }
+                  if (value !== values.newPassword) {
+                    return 'Passwords do not match';
+                  }
+                }}
+                name="confirmation"
                 type="password"
-                id="confirmPassword"
+                id="confirmation"
                 className={cn('input', {
-                  'is-danger': errors.confirmPassword,
+                  'is-danger': errors.confirmation,
                 })}
               />
-              {errors.confirmPassword && (
-                <p className="help is-danger">{errors.confirmPassword}</p>
+              {errors.confirmation && (
+                <p className="help is-danger">{errors.confirmation}</p>
               )}
             </div>
 
@@ -163,6 +171,7 @@ export const ProfilePage = () => {
       <Formik
         initialValues={{
           newEmail: '',
+          confirmNewEmail: '',
           password: '',
         }}
         onSubmit={(values, { resetForm, setFieldError }) => {
@@ -184,7 +193,7 @@ export const ProfilePage = () => {
             });
         }}
       >
-        {({ errors, isSubmitting }) => (
+        {({ values, errors, isSubmitting }) => (
           <Form className="box">
             <h2 className="title is-5">Change email</h2>
             <div className="field">
@@ -201,6 +210,30 @@ export const ProfilePage = () => {
               />
               {errors.newEmail && (
                 <p className="help is-danger">{errors.newEmail}</p>
+              )}
+            </div>
+            <div className="field">
+              <label htmlFor="confirmNewEmail" className="label">
+                Confirm new email
+              </label>
+              <Field
+                validate={(value) => {
+                  if (!value) {
+                    return 'Please confirm your new email';
+                  }
+                  if (value !== values.newEmail) {
+                    return 'Emails do not match';
+                  }
+                }}
+                name="confirmNewEmail"
+                type="email"
+                id="confirmNewEmail"
+                className={cn('input', {
+                  'is-danger': errors.confirmNewEmail,
+                })}
+              />
+              {errors.confirmNewEmail && (
+                <p className="help is-danger">{errors.confirmNewEmail}</p>
               )}
             </div>
 

@@ -6,7 +6,7 @@ import { tokenService } from '../services/token.service.js';
 import { User } from '../models/User.js';
 import { v4 as uuidv4 } from 'uuid';
 import { emailService } from '../services/email.service.js';
-
+!
 function validateName(value) {
   if (!value || !value.trim()) {
     return 'Name is required';
@@ -245,7 +245,6 @@ const changePassword = async (req, res) => {
       oldPassword: 'Old password is required',
     });
   }
-
   const passwordError = validatePassword(newPassword);
 
   if (passwordError) {
@@ -261,11 +260,12 @@ const changePassword = async (req, res) => {
   }
 
   const user = await userService.findByEmail(req.user.email);
-  const isPasswordValid = await bcrypt.compare(oldPassword, user.password);
 
   if (!user) {
     throw ApiError.unauthorized();
   }
+
+  const isPasswordValid = await bcrypt.compare(oldPassword, user.password);
 
   if (!isPasswordValid) {
     throw ApiError.badRequest('Bad request', {
@@ -280,12 +280,18 @@ const changePassword = async (req, res) => {
 };
 
 const changeEmail = async (req, res) => {
-  const { password, newEmail } = req.body;
-  const emailPattern = /^[\w.+-]+@([\w-]+\.){1,3}[\w-]{2,}$/;
+  const { password, newEmail, confirmNewEmail } = req.body;
+  const emailError = validateEmail(newEmail);
 
-  if (!newEmail || !emailPattern.test(newEmail)) {
+  if (emailError) {
     throw ApiError.badRequest('Bad request', {
-      newEmail: 'Valid email is required',
+      newEmail: emailError,
+    });
+  }
+
+  if (newEmail !== confirmNewEmail) {
+    throw ApiError.badRequest('Bad request', {
+      confirmNewEmail: 'Emails do not match',
     });
   }
 
@@ -311,13 +317,11 @@ const changeEmail = async (req, res) => {
   }
 
   const existingUser = await userService.findByEmail(newEmail);
-
   if (existingUser) {
     throw ApiError.badRequest('Bad request', {
       newEmail: 'This email is already taken',
     });
   }
-
   const oldEmail = user.email;
   const activationToken = uuidv4();
 
