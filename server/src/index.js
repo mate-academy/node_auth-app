@@ -7,6 +7,7 @@ import cors from 'cors';
 import { userRouter } from './routes/user.route.js';
 import { errorMiddleWare } from './middlewares/errorMiddleware.js';
 import cookieParser from 'cookie-parser';
+import { client } from './utils/db.js';
 
 const PORT = process.env.PORT || 3005;
 
@@ -27,7 +28,13 @@ app.use('/users', userRouter);
 
 app.use(errorMiddleWare);
 
-app.listen(PORT, () => {
-  // eslint-disable-next-line no-console
-  console.log('server is running');
-});
+async function start() {
+  await client.sync();
+
+  app.listen(PORT, () => {
+    // eslint-disable-next-line no-console
+    console.log('server is running');
+  });
+}
+
+start();

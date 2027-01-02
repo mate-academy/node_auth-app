@@ -130,12 +130,15 @@ export async function generateTokens(res, user) {
 
   const accessToken = jwtService.sign(normalizedUser);
   const refreshAccessToken = jwtService.signRefresh(normalizedUser);
+  const isProdunction = process.env.NODE_ENV === 'production';
 
   await tokenService.save(normalizedUser.id, refreshAccessToken);
 
   res.cookie('refreshToken', refreshAccessToken, {
     maxAge: 30 * 24 * 60 * 60 * 1000,
     httpOnly: true,
+    sameSite: isProdunction ? 'none' : 'lax',
+    secure: isProdunction,
   });
 
   res.send({

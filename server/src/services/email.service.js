@@ -61,7 +61,7 @@ function sendEmailChangedNotification(oldEmail, newEmail) {
 }
 
 function sendEmailChangeConfirmation(newEmail, token) {
-  const href = `${process.env.CLIENT_HOST}/confirm-email/${token}`;
+  const href = `${process.env.CLIENT_HOST}/confirm-email-change/${token}`;
   const html = `
   <h1>Confirm your new email</h1>
   <p>Click the link below to confirm your new email address:</p>

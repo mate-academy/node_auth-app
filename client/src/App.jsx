@@ -101,6 +101,11 @@ function App() {
           <Routes>
             <Route path="/" element={<HomePage />} />
 
+            <Route
+              path="confirm-email-change/:activationToken"
+              element={<AccountActivationPage />}
+            />
+
             <Route element={<PublicOnlyRoute />}>
               <Route path="sign-up" element={<RegistrationPage />} />
 

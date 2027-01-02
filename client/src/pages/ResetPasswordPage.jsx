@@ -134,8 +134,7 @@ export const ResetPasswordPage = () => {
                   id="confirmation"
                   placeholder="*******"
                   className={cn('input', {
-                    'is-danger':
-                      touched.confirmation && errors.confirmation,
+                    'is-danger': touched.confirmation && errors.confirmation,
                   })}
                 />
                 <span className="icon is-small is-left">
